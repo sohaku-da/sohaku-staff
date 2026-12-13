@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>sohaku スタッフ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="sohaku">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  /* 画面本体のスタイルとプログラムは、起動時にスプレッドシート側（Apps Script）から読み込みます */
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; color: #111; background: #fff; }
+  header { border-bottom: 2px solid #111; padding: calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size: 11px; letter-spacing: .35em; }
+  header h1 { margin: 4px 0 0; font-size: 20px; font-weight: 600; letter-spacing: .04em; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+  #boot { color: #777; font-size: 14px; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">スタッフページ</h1></header>
+<main id="app"><p id="boot">読み込み中…</p></main>
+<script>
+  const API = 'https://script.google.com/macros/s/AKfycby6x-zU8mTvjrLRFkprtJzH-hVKUUQfGhI8A1jhVUG2itXO9QlEKQ6EV48F968XRjG-uw/exec';
+  window.SOHAKU_API = API;
+  (async () => {
+    const app = document.getElementById('app');
+    const fail = () => { app.textContent = '読み込めませんでした。電波のよいところで、もう一度開いてください。'; };
+    const q = new URLSearchParams(location.search);
+    const p = { s: q.get('s') || '', admin: q.get('admin') || '' };
+    try {
+      const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'boot', args: [p] }) });
+      const j = await r.json();
+      window.SOHAKU_BOOT = j.result || { mode: 'none' };
+      const sc = document.createElement('script');
+      sc.src = API + '?asset=app';
+      sc.onload = () => { const b = document.getElementById('boot'); if (b) b.remove(); };
+      sc.onerror = fail;
+      document.body.appendChild(sc);
+    } catch (e) { fail(); }
+  })();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
