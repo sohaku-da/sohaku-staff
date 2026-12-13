@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku お客様</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.6; }
+  header { border-bottom:2px solid var(--ink); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
+  main { max-width:900px; margin:0 auto; padding:20px 20px calc(28px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:28px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  h2 small { font-weight:400; color:var(--mute); letter-spacing:.04em; margin-left:8px; }
+  label { display:block; font-size:12px; color:var(--mute); letter-spacing:.08em; margin:12px 0 4px; }
+  select { font:inherit; padding:10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; max-width:100%; }
+  .btn { display:inline-block; background:#fff; color:var(--ink); border:1px solid var(--ink); padding:10px 18px; font:inherit; letter-spacing:.1em; cursor:pointer; text-decoration:none; }
+  .msg { min-height:22px; margin-top:10px; font-size:13px; color:var(--mute); }
+  .msg.err { color:var(--warn); }
+  .note { font-size:12.5px; color:var(--mute); margin-top:6px; }
+  .bar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; }
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--ink); margin-top:14px; }
+  .stats div { padding:10px 12px; border-right:1px solid var(--line); }
+  .stats div:last-child { border-right:0; }
+  .stats small { display:block; font-size:11px; color:var(--mute); letter-spacing:.06em; }
+  .stats b { font-size:20px; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 6px; border-bottom:1px solid var(--line); vertical-align:top; white-space:nowrap; }
+  th { font-size:11px; color:var(--mute); letter-spacing:.08em; font-weight:400; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.nm { font-weight:600; white-space:normal; min-width:7em; }
+  td .sub { display:block; font-size:11.5px; color:var(--mute); font-weight:400; }
+  .over { color:var(--warn); }
+  .empty { padding:14px 0; color:var(--mute); font-size:14px; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">お客様</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const Q = new URLSearchParams(location.search);
+const KEY = Q.get('admin') || '', TOKEN = Q.get('s') || '';
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => {
+    if (k === 'text') n.textContent = v; else if (k === 'class') n.className = v;
+    else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const clean = (e) => String((e && e.message) || e).replace(/^Error:\s*/, '');
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json(), () => { throw '通信できませんでした。電波のよいところでもう一度試してください。'; })
+  .then(r => { if (r.error) throw clean(r.error); return r.result; });
+const md = (s) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s || ''); return m ? Number(m[1]) + '/' + Number(m[2]) + '/' + Number(m[3]) : (s || '–'); };
+
+function table(list, withStaff) {
+  if (!list.length) return el('div', { class: 'empty', text: '該当するお客様はいません。' });
+  const tb = el('tbody', {});
+  list.forEach(r => tb.appendChild(el('tr', {}, [
+    el('td', { class: 'nm' }, [document.createTextNode(r.name), withStaff ? el('span', { class: 'sub', text: r.store + '／' + (r.stylist || '担当不明') }) : null]),
+    el('td', { text: md(r.last) }),
+    el('td', { class: 'num', text: '約' + r.cycle + '日' }),
+    el('td', { class: 'num' }, [document.createTextNode(r.days + '日'), el('span', { class: 'sub over', text: '＋' + r.over + '日' })]),
+    el('td', { class: 'num', text: r.count + '回' })
+  ])));
+  return el('div', { class: 'scroll' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'お客様' }), el('th', { text: '最終来店' }), el('th', { class: 'num', text: 'いつもの周期' }), el('th', { class: 'num', text: '空いた日数' }), el('th', { class: 'num', text: '来店' })
+  ])]), tb])]);
+}
+function sections(box, list, withStaff) {
+  const a = list.filter(r => r.level === 1), b = list.filter(r => r.level === 2);
+  box.appendChild(el('h2', {}, [document.createTextNode('そろそろ来る頃を過ぎた'), el('small', { text: a.length + '人｜いつもの周期の1.3〜2倍' })]));
+  box.appendChild(el('div', { class: 'note', text: '声をかければ戻りやすい人たちです。上から、周期を過ぎたばかりの順。' }));
+  box.appendChild(table(a, withStaff));
+  box.appendChild(el('h2', {}, [document.createTextNode('かなり空いている'), el('small', { text: b.length + '人｜いつもの周期の2倍以上' })]));
+  box.appendChild(table(b, withStaff));
+}
+const RULE = '来店3回以上で、最終来店が30日〜1年前のお客様が対象です。直近の来店間隔から「いつもの周期」を出し、それを大きく過ぎて次回予約もない人を載せています。';
+
+function staffView() {
+  const app = $('app'); app.innerHTML = '';
+  app.appendChild(el('a', { class: 'btn', href: './?s=' + encodeURIComponent(TOKEN), text: '← スタッフページへ戻る' }));
+  app.appendChild(el('div', { class: 'msg', id: 'msg', text: '読み込み中…' }));
+  const box = el('div', {}); app.appendChild(box);
+  run('getAtRisk', TOKEN).then(d => {
+    $('msg').textContent = d.updated ? 'サロンボードのお客様情報（' + d.updated + ' 時点）' : 'お客様のデータはまだ取り込まれていません';
+    $('title').textContent = d.name + ' さんのお客様';
+    if (!d.linked) { box.appendChild(el('div', { class: 'empty', text: 'サロンボードの名前がまだ設定されていないため、表示できません。' })); return; }
+    box.appendChild(el('div', { class: 'stats' }, [
+      el('div', {}, [el('small', { text: 'そろそろ' }), el('b', { text: d.list.filter(r => r.level === 1).length + '人' })]),
+      el('div', {}, [el('small', { text: 'かなり空いている' }), el('b', { text: d.list.filter(r => r.level === 2).length + '人' })]),
+      el('div', {}, [el('small', { text: '対象のお客様' }), el('b', { text: d.tracked + '人' })])
+    ]));
+    sections(box, d.list, false);
+    box.appendChild(el('div', { class: 'note', text: 'あなたが最後に担当したお客様だけが出ます。' + RULE }));
+    box.appendChild(el('div', { class: 'note', text: 'お客様の名前が出るページです。画面を人に見せたり、リンクを人に渡したりしないでください。' }));
+  }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
+}
+
+function adminView() {
+  $('title').textContent = '失客しそうなお客様';
+  const app = $('app'); app.innerHTML = '';
+  const store = el('select', { id: 'fStore' }), staff = el('select', { id: 'fStaff' });
+  app.appendChild(el('div', { class: 'bar' }, [
+    el('div', {}, [el('label', { text: '店舗' }), store]), el('div', {}, [el('label', { text: 'スタイリスト' }), staff]),
+    el('a', { class: 'btn', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+  ]));
+  app.appendChild(el('div', { class: 'msg', id: 'msg', text: '読み込み中…' }));
+  const box = el('div', {}); app.appendChild(box);
+  run('getAtRiskAdmin', KEY).then(d => {
+    const upd = d.stores.filter(s => d.updated[s]).map(s => s + ' ' + d.updated[s]).join('｜');
+    $('msg').textContent = upd ? 'サロンボードのお客様情報（' + upd + '）' : 'お客様のデータはまだ取り込まれていません';
+    store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
+    d.stores.forEach(s => store.appendChild(el('option', { value: s, text: s })));
+    const fillStaff = () => {
+      const names = [...new Set(d.list.filter(r => !store.value || r.store === store.value).map(r => r.stylist || '担当不明'))].sort();
+      staff.innerHTML = ''; staff.appendChild(el('option', { value: '', text: 'すべてのスタイリスト' }));
+      names.forEach(n => staff.appendChild(el('option', { value: n, text: n })));
+    };
+    const draw = () => {
+      const list = d.list.filter(r => (!store.value || r.store === store.value) && (!staff.value || (r.stylist || '担当不明') === staff.value));
+      box.innerHTML = '';
+      box.appendChild(el('div', { class: 'stats' }, [
+        el('div', {}, [el('small', { text: 'そろそろ' }), el('b', { text: list.filter(r => r.level === 1).length + '人' })]),
+        el('div', {}, [el('small', { text: 'かなり空いている' }), el('b', { text: list.filter(r => r.level === 2).length + '人' })]),
+        el('div', {}, [el('small', { text: '対象のお客様（全店）' }), el('b', { text: d.tracked + '人' })])
+      ]));
+      sections(box, list, true);
+      box.appendChild(el('div', { class: 'note', text: 'スタイリストは、最後に担当した人です。' + RULE }));
+    };
+    store.onchange = () => { fillStaff(); draw(); }; staff.onchange = draw;
+    fillStaff(); draw();
+  }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
+}
+
+if (KEY) adminView();
+else if (TOKEN) staffView();
+else $('app').textContent = 'このリンクは無効です。';
+</script>
+</body>
+</html>
