@@ -39,6 +39,9 @@
   td .sub { display:block; font-size:11.5px; color:var(--mute); font-weight:400; }
   .over { color:var(--warn); }
   .empty { padding:14px 0; color:var(--mute); font-size:14px; }
+  .mini { font:inherit; font-size:12px; padding:5px 10px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; margin-left:6px; }
+  .memo { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); width:9em; border-radius:0; }
+  .done { font-size:12.5px; }
 </style>
 </head>
 <body>
@@ -64,48 +67,104 @@ const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({
   .then(r => { if (r.error) throw clean(r.error); return r.result; });
 const md = (s) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s || ''); return m ? Number(m[1]) + '/' + Number(m[2]) + '/' + Number(m[3]) : (s || '–'); };
 
+let CAN_MARK = false, RELOAD = null;
+function contactCell(r) {
+  const td = el('td', {});
+  if (r.contact) {
+    td.appendChild(el('span', { class: 'done', text: '連絡済 ' + r.contact.date.slice(5).replace('-', '/') }));
+    if (r.contact.memo) td.appendChild(el('span', { class: 'sub', text: r.contact.memo }));
+    if (CAN_MARK) td.appendChild(el('button', { class: 'mini', text: '取消', onclick: () => mark(r, '', false) }));
+  } else if (CAN_MARK) {
+    const memo = el('input', { type: 'text', class: 'memo', maxlength: '100', placeholder: 'メモ（任意）' });
+    td.appendChild(memo);
+    td.appendChild(el('button', { class: 'mini', text: '連絡した', onclick: () => mark(r, memo.value, true) }));
+  } else td.appendChild(document.createTextNode('–'));
+  return td;
+}
+function mark(r, memo, on) {
+  $('msg').textContent = '保存中…';
+  run('markContact', TOKEN, r.store, r.id, memo, on).then(() => RELOAD()).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
+}
+function who(r, withStaff) { return withStaff ? el('span', { class: 'sub', text: r.store + '／' + (r.stylist || '担当不明') }) : null; }
 function table(list, withStaff) {
   if (!list.length) return el('div', { class: 'empty', text: '該当するお客様はいません。' });
   const tb = el('tbody', {});
   list.forEach(r => tb.appendChild(el('tr', {}, [
-    el('td', { class: 'nm' }, [document.createTextNode(r.name), withStaff ? el('span', { class: 'sub', text: r.store + '／' + (r.stylist || '担当不明') }) : null]),
+    el('td', { class: 'nm' }, [document.createTextNode(r.name), who(r, withStaff)]),
     el('td', { text: md(r.last) }),
     el('td', { class: 'num', text: '約' + r.cycle + '日' }),
     el('td', { class: 'num' }, [document.createTextNode(r.days + '日'), el('span', { class: 'sub over', text: '＋' + r.over + '日' })]),
-    el('td', { class: 'num', text: r.count + '回' })
+    el('td', { class: 'num', text: r.count + '回' }),
+    contactCell(r)
   ])));
   return el('div', { class: 'scroll' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [
-    el('th', { text: 'お客様' }), el('th', { text: '最終来店' }), el('th', { class: 'num', text: 'いつもの周期' }), el('th', { class: 'num', text: '空いた日数' }), el('th', { class: 'num', text: '来店' })
+    el('th', { text: 'お客様' }), el('th', { text: '最終来店' }), el('th', { class: 'num', text: 'いつもの周期' }), el('th', { class: 'num', text: '空いた日数' }), el('th', { class: 'num', text: '来店' }), el('th', { text: '連絡' })
   ])]), tb])]);
 }
-function sections(box, list, withStaff) {
-  const a = list.filter(r => r.level === 1), b = list.filter(r => r.level === 2);
+function freshTable(list, withStaff) {
+  if (!list.length) return el('div', { class: 'empty', text: '該当するお客様はいません。' });
+  const tb = el('tbody', {});
+  list.forEach(r => tb.appendChild(el('tr', {}, [
+    el('td', { class: 'nm' }, [document.createTextNode(r.name), who(r, withStaff)]),
+    el('td', { text: md(r.last) }), el('td', { class: 'num', text: r.days + '日' }), contactCell(r)
+  ])));
+  return el('div', { class: 'scroll' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'お客様' }), el('th', { text: '初めての来店' }), el('th', { class: 'num', text: 'それから' }), el('th', { text: '連絡' })
+  ])]), tb])]);
+}
+function backTable(list, withStaff) {
+  const tb = el('tbody', {});
+  list.forEach(r => tb.appendChild(el('tr', {}, [
+    el('td', { class: 'nm' }, [document.createTextNode(r.name), who(r, withStaff)]),
+    el('td', { text: r.at.slice(5).replace('-', '/') + ' ごろ' }), el('td', { class: 'num', text: r.gap + '日ぶり' }), el('td', { text: r.contacted ? '連絡のあと' : '' })
+  ])));
+  return el('div', { class: 'scroll' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'お客様' }), el('th', { text: '戻った日' }), el('th', { class: 'num', text: '間隔' }), el('th', { text: '' })
+  ])]), tb])]);
+}
+function sections(box, d, withStaff) {
+  const a = d.list.filter(r => r.level === 1), b = d.list.filter(r => r.level === 2);
+  if (d.back.length) {
+    const c = d.back.filter(r => r.contacted).length;
+    box.appendChild(el('h2', {}, [document.createTextNode('おかえりなさい'), el('small', { text: 'この60日で' + d.back.length + '人が戻ってきました' + (c ? '（うち' + c + '人は連絡のあと）' : '') })]));
+    box.appendChild(backTable(d.back, withStaff));
+  }
   box.appendChild(el('h2', {}, [document.createTextNode('そろそろ来る頃を過ぎた'), el('small', { text: a.length + '人｜いつもの周期の1.3〜2倍' })]));
   box.appendChild(el('div', { class: 'note', text: '声をかければ戻りやすい人たちです。上から、周期を過ぎたばかりの順。' }));
   box.appendChild(table(a, withStaff));
+  box.appendChild(el('h2', {}, [document.createTextNode('新規で2回目がまだ'), el('small', { text: d.fresh.length + '人｜初めての来店から21〜120日' })]));
+  box.appendChild(freshTable(d.fresh, withStaff));
   box.appendChild(el('h2', {}, [document.createTextNode('かなり空いている'), el('small', { text: b.length + '人｜いつもの周期の2倍以上' })]));
   box.appendChild(table(b, withStaff));
 }
-const RULE = '来店3回以上で、最終来店が30日〜1年前のお客様が対象です。直近の来店間隔から「いつもの周期」を出し、それを大きく過ぎて次回予約もない人を載せています。';
+function stats(d) {
+  const all = d.list.concat(d.fresh), done = all.filter(r => r.contact).length;
+  return el('div', { class: 'stats' }, [
+    el('div', {}, [el('small', { text: 'そろそろ' }), el('b', { text: d.list.filter(r => r.level === 1).length + '人' })]),
+    el('div', {}, [el('small', { text: '新規で2回目がまだ' }), el('b', { text: d.fresh.length + '人' })]),
+    el('div', {}, [el('small', { text: '連絡済み' }), el('b', { text: done + '人' })])
+  ]);
+}
+const RULE = '「いつもの周期」は直近の来店間隔から出しています。来店3回以上で最終来店が30日〜1年前の人のうち、周期を大きく過ぎて次回予約もない人を載せています。次回予約が入った人、来店した人は翌朝の更新で外れます。';
 
 function staffView() {
+  CAN_MARK = true;
   const app = $('app'); app.innerHTML = '';
   app.appendChild(el('a', { class: 'btn', href: './?s=' + encodeURIComponent(TOKEN), text: '← スタッフページへ戻る' }));
   app.appendChild(el('div', { class: 'msg', id: 'msg', text: '読み込み中…' }));
   const box = el('div', {}); app.appendChild(box);
-  run('getAtRisk', TOKEN).then(d => {
+  RELOAD = () => run('getAtRisk', TOKEN).then(d => {
+    $('msg').className = 'msg';
     $('msg').textContent = d.updated ? 'サロンボードのお客様情報（' + d.updated + ' 時点）' : 'お客様のデータはまだ取り込まれていません';
     $('title').textContent = d.name + ' さんのお客様';
+    box.innerHTML = '';
     if (!d.linked) { box.appendChild(el('div', { class: 'empty', text: 'サロンボードの名前がまだ設定されていないため、表示できません。' })); return; }
-    box.appendChild(el('div', { class: 'stats' }, [
-      el('div', {}, [el('small', { text: 'そろそろ' }), el('b', { text: d.list.filter(r => r.level === 1).length + '人' })]),
-      el('div', {}, [el('small', { text: 'かなり空いている' }), el('b', { text: d.list.filter(r => r.level === 2).length + '人' })]),
-      el('div', {}, [el('small', { text: '対象のお客様' }), el('b', { text: d.tracked + '人' })])
-    ]));
-    sections(box, d.list, false);
+    box.appendChild(stats(d));
+    sections(box, d, false);
     box.appendChild(el('div', { class: 'note', text: 'あなたが最後に担当したお客様だけが出ます。' + RULE }));
     box.appendChild(el('div', { class: 'note', text: 'お客様の名前が出るページです。画面を人に見せたり、リンクを人に渡したりしないでください。' }));
   }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
+  RELOAD();
 }
 
 function adminView() {
@@ -123,21 +182,19 @@ function adminView() {
     $('msg').textContent = upd ? 'サロンボードのお客様情報（' + upd + '）' : 'お客様のデータはまだ取り込まれていません';
     store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
     d.stores.forEach(s => store.appendChild(el('option', { value: s, text: s })));
+    const every = d.list.concat(d.fresh, d.back);
     const fillStaff = () => {
-      const names = [...new Set(d.list.filter(r => !store.value || r.store === store.value).map(r => r.stylist || '担当不明'))].sort();
+      const names = [...new Set(every.filter(r => !store.value || r.store === store.value).map(r => r.stylist || '担当不明'))].sort();
       staff.innerHTML = ''; staff.appendChild(el('option', { value: '', text: 'すべてのスタイリスト' }));
       names.forEach(n => staff.appendChild(el('option', { value: n, text: n })));
     };
     const draw = () => {
-      const list = d.list.filter(r => (!store.value || r.store === store.value) && (!staff.value || (r.stylist || '担当不明') === staff.value));
+      const ok = r => (!store.value || r.store === store.value) && (!staff.value || (r.stylist || '担当不明') === staff.value);
+      const v = { list: d.list.filter(ok), fresh: d.fresh.filter(ok), back: d.back.filter(ok) };
       box.innerHTML = '';
-      box.appendChild(el('div', { class: 'stats' }, [
-        el('div', {}, [el('small', { text: 'そろそろ' }), el('b', { text: list.filter(r => r.level === 1).length + '人' })]),
-        el('div', {}, [el('small', { text: 'かなり空いている' }), el('b', { text: list.filter(r => r.level === 2).length + '人' })]),
-        el('div', {}, [el('small', { text: '対象のお客様（全店）' }), el('b', { text: d.tracked + '人' })])
-      ]));
-      sections(box, list, true);
-      box.appendChild(el('div', { class: 'note', text: 'スタイリストは、最後に担当した人です。' + RULE }));
+      box.appendChild(stats(v));
+      sections(box, v, true);
+      box.appendChild(el('div', { class: 'note', text: 'スタイリストは、最後に担当した人です。「連絡した」の記録は、各スタイリストが自分のページで付けます。' + RULE }));
     };
     store.onchange = () => { fillStaff(); draw(); }; staff.onchange = draw;
     fillStaff(); draw();
