@@ -40,7 +40,7 @@
       const j = await r.json();
       window.SOHAKU_BOOT = j.result || { mode: 'none' };
       const sc = document.createElement('script');
-      sc.src = API + '?asset=app';
+      sc.src = API + '?asset=app&t=' + Date.now();
       sc.onload = () => { const b = document.getElementById('boot'); if (b) b.remove(); };
       sc.onerror = fail;
       document.body.appendChild(sc);
