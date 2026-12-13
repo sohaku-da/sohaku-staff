@@ -63,6 +63,7 @@
   .sheet table.inv td.sec { text-align:center; font-weight:600; background:#f1f1f1; }
   .sheet table.inv td.c { text-align:center; }
   .sheet table.inv td.r { text-align:right; font-variant-numeric:tabular-nums; }
+  .sheet table.inv td.neg { color:#d00; }
   .sheet table.inv tr.tot td { background:#c9c9c9; height:38px; }
   .sheet .notes { margin-top:10px; font-size:9pt; line-height:2; min-height:56px; }
   .sheet .hist { margin-top:34px; font-size:8.5pt; }
@@ -82,7 +83,7 @@
     .body { padding:0; }
     .preview { border:0; padding:0; margin:0; overflow:visible; background:#fff; }
     .draft { display:none; }
-    .sheet { page-break-after:always; break-after:page; margin:0; }
+    .sheet { page-break-after:always; break-after:page; margin:0; zoom:1 !important; }
     body.one details.staff:not(.pick) { display:none !important; }
     details.staff.skip { display:none !important; }
   }
@@ -138,7 +139,7 @@ function sheet(o) {
       el('td', cls ? { class: 'c', text: label } : { text: label }),
       el('td', { class: 'r', text: qty === null || qty === undefined || qty === '' ? '' : String(qty) }),
       el('td', { class: 'r', text: sales === null || sales === undefined ? '' : yen(sales) }),
-      el('td', { class: 'r', text: pay === null || pay === undefined ? '' : yen(pay) })
+      el('td', pay < 0 ? { class: 'r neg', text: '(' + yen(-pay) + ')' } : { class: 'r', text: pay === null || pay === undefined ? '' : yen(pay) })
     ]);
     tb.appendChild(tr);
   };
@@ -196,7 +197,7 @@ function staffView() {
       box.innerHTML = '';
       const pv = el('div', { class: 'preview' });
       if (!o.confirmed) pv.appendChild(el('p', { class: 'draft', text: 'まだ確定前の内容です。月が締まって代表が確定すると、金額が固まります。' }));
-      pv.appendChild(sheet(o)); box.appendChild(pv);
+      pv.appendChild(sheet(o)); box.appendChild(pv); fit();
     }).catch(e => msg(e, true));
   };
   load();
@@ -245,6 +246,7 @@ function render(d) {
   box.appendChild(el('div', { class: 'note noprint', text: d.invoices.length + '人中 ' + done + '人が確定済み。名前を押すと、その他報酬の足し引き・設定・請求書が開きます。' }));
   if (!d.invoices.length) box.appendChild(el('p', { class: 'noprint', text: 'スタッフがまだ登録されていません。管理画面の「スタッフ登録」から登録してください。' }));
   d.invoices.forEach(o => box.appendChild(card(o)));
+  fit();
 }
 function card(o) {
   const det = el('details', { class: 'staff' + (o.ok ? '' : ' skip') });
@@ -312,6 +314,15 @@ function card(o) {
   return det;
 }
 
+/* 画面の幅に合わせて請求書を縮めて見せる（印刷は原寸） */
+function fit() {
+  document.querySelectorAll('.preview').forEach(pv => {
+    const s = pv.querySelector('.sheet'); if (!s || !pv.clientWidth) return;
+    s.style.zoom = Math.min(1, (pv.clientWidth - 26) / 794);
+  });
+}
+window.addEventListener('resize', fit);
+document.addEventListener('toggle', fit, true);
 window.addEventListener('afterprint', () => document.body.classList.remove('one'));
 if (KEY) adminView();
 else if (TOKEN) { $('title').textContent = '請求書'; staffView(); }
