@@ -58,7 +58,7 @@
 <main><div id="app">読み込み中…</div></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
-const P = new URLSearchParams(location.search), KEY = P.get('admin') || '';
+const P = new URLSearchParams(location.search), KEY = P.get('admin') || '', MKEY = P.get('mgr') || '';
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs, kids) => {
   const n = document.createElement(tag);
@@ -156,14 +156,14 @@ function view() {
   app.appendChild(el('div', { class: 'bar' }, [
     el('div', {}, [el('label', { text: '月' }), ym]), el('div', {}, [el('label', { text: '店舗' }), store]),
     el('button', { class: 'btn', text: '印刷・PDF', onclick: () => window.print() }),
-    el('a', { class: 'btn ghost', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+    MKEY ? el('a', { class: 'btn ghost', href: './customers.html?mgr=' + encodeURIComponent(MKEY), text: '失客しそうなお客様' }) : el('a', { class: 'btn ghost', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
   ]));
   app.appendChild(el('div', { class: 'msg', id: 'msg' }));
   const box = el('div', {}); app.appendChild(box);
   const filter = () => { box.querySelectorAll('.card').forEach(c => { c.style.display = !store.value || c.dataset.store === store.value ? '' : 'none'; }); };
   const load = () => {
     $('msg').className = 'msg'; $('msg').textContent = '読み込み中…（10秒ほどかかります）'; box.innerHTML = '';
-    run('getReviewSheets', KEY, ym.value).then(d => {
+    (MKEY ? run('getReviewSheetsMgr', MKEY, ym.value) : run('getReviewSheets', KEY, ym.value)).then(d => {
       $('msg').textContent = '';
       const stores = [...new Set(d.sheets.map(s => s.store))];
       const keep = store.value; store.innerHTML = ''; store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
@@ -171,7 +171,7 @@ function view() {
       const sb = el('div', { class: 'sumbox' });
       sb.appendChild(el('h2', { text: '月次まとめ' }));
       sb.appendChild(d.summary ? el('pre', { class: 'sum', text: d.summary }) : el('div', { class: 'note', text: 'この月の売上はまだ取り込まれていません。' }));
-      sb.appendChild(el('div', { class: 'note', text: '金額はサロンボードの税込です。同じ内容が、毎月3日の朝に通知メールへ届きます（前の月のぶん）。' }));
+      sb.appendChild(el('div', { class: 'note', text: MKEY ? '金額はサロンボードの税込です。' : '金額はサロンボードの税込です。同じ内容が、毎月3日の朝に通知メールへ届きます（前の月のぶん）。' }));
       box.appendChild(sb);
       box.appendChild(el('h2', { class: 'noprint', text: '面談シート（1人1枚）' }));
       d.sheets.forEach(s => box.appendChild(card(s, d.ym)));
@@ -179,8 +179,16 @@ function view() {
     }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
   };
   ym.onchange = load; store.onchange = filter; load();
+  if (KEY) {
+    const mg = el('details', { class: 'noprint', style: 'margin-top:14px' }, [el('summary', { text: '店長用のリンク（自分の店舗だけ見られます）' })]);
+    let got = false;
+    mg.addEventListener('toggle', () => { if (!mg.open || got) return; got = true;
+      run('getManagerLinks', KEY).then(list => list.forEach(x => { const u = location.origin + location.pathname + '?mgr=' + encodeURIComponent(x.key);
+        mg.appendChild(el('div', { class: 'note' }, [el('b', { text: x.store + '　' }), el('a', { href: u, text: u })])); })).catch(e => mg.appendChild(el('div', { class: 'note', text: clean(e) }))); });
+    app.insertBefore(mg, $('msg'));
+  }
 }
-if (KEY) view(); else $('app').textContent = 'このリンクは無効です。';
+if (KEY || MKEY) view(); else $('app').textContent = 'このリンクは無効です。';
 </script>
 </body>
 </html>

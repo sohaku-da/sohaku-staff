@@ -42,6 +42,8 @@
   .mini { font:inherit; font-size:12px; padding:5px 10px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; margin-left:6px; }
   .memo { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); width:9em; border-radius:0; }
   .done { font-size:12.5px; }
+  details.fold { margin-top:22px; border-top:1px solid var(--ink); }
+  details.fold > summary { cursor:pointer; padding:10px 2px; font-size:13px; letter-spacing:.08em; font-weight:600; }
 </style>
 </head>
 <body>
@@ -51,6 +53,8 @@
 const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
 const Q = new URLSearchParams(location.search);
 const KEY = Q.get('admin') || '', TOKEN = Q.get('s') || '';
+const MKEY = Q.get('mgr') || '';
+let ME = null;
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs, kids) => {
   const n = document.createElement(tag);
@@ -68,6 +72,16 @@ const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({
 const md = (s) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s || ''); return m ? Number(m[1]) + '/' + Number(m[2]) + '/' + Number(m[3]) : (s || '–'); };
 
 let CAN_MARK = false, RELOAD = null;
+function template(r) {
+  const who = ME ? ME.store + 'の' + ME.name : '';
+  if (r.level) return r.name + '様\nこんにちは、' + who + 'です。前回のご来店から少し時間が空きましたが、髪の調子はいかがですか？そろそろメンテナンスの時期かと思い、ご連絡しました。ご都合のよい日があれば、お気軽にお知らせください。';
+  return r.name + '様\nこんにちは、' + who + 'です。先日はご来店ありがとうございました。その後、スタイリングで困っていることはありませんか？気になることがあれば、いつでもご相談ください。またお会いできるのを楽しみにしています。';
+}
+function copyText(t, btn) {
+  const done = () => { const o = btn.textContent; btn.textContent = 'コピーしました'; setTimeout(() => { btn.textContent = o; }, 1500); };
+  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) { $('msg').textContent = 'コピーできませんでした'; } document.body.removeChild(a); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
+}
 function contactCell(r) {
   const td = el('td', {});
   if (r.contact) {
@@ -76,6 +90,9 @@ function contactCell(r) {
     if (CAN_MARK) td.appendChild(el('button', { class: 'mini', text: '取消', onclick: () => mark(r, '', false) }));
   } else if (CAN_MARK) {
     const memo = el('input', { type: 'text', class: 'memo', maxlength: '100', placeholder: 'メモ（任意）' });
+    const cp = el('button', { class: 'mini', text: '文面をコピー' });
+    cp.onclick = () => copyText(template(r), cp);
+    td.appendChild(cp);
     td.appendChild(memo);
     td.appendChild(el('button', { class: 'mini', text: '連絡した', onclick: () => mark(r, memo.value, true) }));
   } else td.appendChild(document.createTextNode('–'));
@@ -133,6 +150,12 @@ function bdayTable(list, withStaff) {
     el('th', { text: 'お客様' }), el('th', { text: '誕生日' }), el('th', { text: '最終来店' }), el('th', { class: 'num', text: '来店' }), el('th', { text: '' })
   ])]), tb])]);
 }
+function fold(title, n, make) {
+  const dt = el('details', { class: 'fold' }, [el('summary', { text: title + '　' + n + '人（押すと開きます）' })]);
+  let made = false;
+  dt.addEventListener('toggle', () => { if (dt.open && !made) { made = true; dt.appendChild(make()); } });
+  return dt;
+}
 function sections(box, d, withStaff) {
   const a = d.list.filter(r => r.level === 1), b = d.list.filter(r => r.level === 2);
   const bd = d.bday || [];
@@ -149,10 +172,12 @@ function sections(box, d, withStaff) {
   box.appendChild(el('h2', {}, [document.createTextNode('そろそろ来る頃を過ぎた'), el('small', { text: a.length + '人｜いつもの周期の1.3〜2倍' })]));
   box.appendChild(el('div', { class: 'note', text: '声をかければ戻りやすい人たちです。上から、周期を過ぎたばかりの順。' }));
   box.appendChild(table(a, withStaff));
-  box.appendChild(el('h2', {}, [document.createTextNode('新規で2回目がまだ'), el('small', { text: d.fresh.length + '人｜初めての来店から21〜120日' })]));
-  box.appendChild(freshTable(d.fresh, withStaff));
-  box.appendChild(el('h2', {}, [document.createTextNode('かなり空いている'), el('small', { text: b.length + '人｜いつもの周期の2倍以上' })]));
-  box.appendChild(table(b, withStaff));
+  const fNow = d.fresh.filter(r => r.days <= 45), fLater = d.fresh.filter(r => r.days > 45);
+  box.appendChild(el('h2', {}, [document.createTextNode('新規で2回目がまだ（いま連絡したい）'), el('small', { text: fNow.length + '人｜初めての来店から21〜45日' })]));
+  box.appendChild(el('div', { class: 'note', text: '2回目につながりやすい時期の人たちです。上から、来店が新しい順。' }));
+  box.appendChild(freshTable(fNow, withStaff));
+  box.appendChild(fold('新規で2回目がまだ（46〜120日）', fLater.length, () => freshTable(fLater, withStaff)));
+  box.appendChild(fold('かなり空いている（いつもの周期の2倍以上）', b.length, () => table(b, withStaff)));
 }
 function stats(d) {
   const all = d.list.concat(d.fresh), done = all.filter(r => r.contact).length;
@@ -174,6 +199,7 @@ function staffView() {
     $('msg').className = 'msg';
     $('msg').textContent = d.updated ? 'サロンボードのお客様情報（' + d.updated + ' 時点）' : 'お客様のデータはまだ取り込まれていません';
     $('title').textContent = d.name + ' さんのお客様';
+    ME = { name: d.name, store: d.store };
     box.innerHTML = '';
     if (!d.linked) { box.appendChild(el('div', { class: 'empty', text: 'サロンボードの名前がまだ設定されていないため、表示できません。' })); return; }
     box.appendChild(stats(d));
@@ -190,11 +216,11 @@ function adminView() {
   const store = el('select', { id: 'fStore' }), staff = el('select', { id: 'fStaff' });
   app.appendChild(el('div', { class: 'bar' }, [
     el('div', {}, [el('label', { text: '店舗' }), store]), el('div', {}, [el('label', { text: 'スタイリスト' }), staff]),
-    el('a', { class: 'btn', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+    MKEY ? el('a', { class: 'btn', href: './sheet.html?mgr=' + encodeURIComponent(MKEY), text: '面談シートへ' }) : el('a', { class: 'btn', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
   ]));
   app.appendChild(el('div', { class: 'msg', id: 'msg', text: '読み込み中…' }));
   const box = el('div', {}); app.appendChild(box);
-  run('getAtRiskAdmin', KEY).then(d => {
+  (MKEY ? run('getAtRiskMgr', MKEY) : run('getAtRiskAdmin', KEY)).then(d => {
     const upd = d.stores.filter(s => d.updated[s]).map(s => s + ' ' + d.updated[s]).join('｜');
     $('msg').textContent = upd ? 'サロンボードのお客様情報（' + upd + '）' : 'お客様のデータはまだ取り込まれていません';
     store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
@@ -218,7 +244,7 @@ function adminView() {
   }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
 }
 
-if (KEY) adminView();
+if (KEY || MKEY) adminView();
 else if (TOKEN) staffView();
 else $('app').textContent = 'このリンクは無効です。';
 </script>
