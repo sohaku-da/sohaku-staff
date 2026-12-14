@@ -41,6 +41,7 @@
   .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; }
   .memo { border:1px solid var(--line); height:64px; margin-top:4px; }
+  .ins { border:1px solid var(--line); padding:6px 10px; margin-bottom:6px; font-size:13px; }
   .scroll { overflow-x:auto; }
   @media (max-width:640px) { .two { grid-template-columns:1fr; } }
   @media print {
@@ -97,14 +98,18 @@ function card(s, ym) {
     c.appendChild(el('h3', { text: '半年の流れ' }));
     c.appendChild(tbl(['月', '総売上', '指名売上', '客数', '指名', '客単価', '新規'], h.map(r => [mLabel(r.ym), yen(r.total), yen(r.nom), r.count + '人', r.nomCount + '人', yen(r.unit), r.nw + '人']), [0, 1, 1, 1, 1, 1, 1]));
   }
+  if (s.insights && s.insights.length) {
+    c.appendChild(el('h3', { text: '分析' }));
+    s.insights.forEach(i => c.appendChild(el('div', { class: 'ins' }, [el('b', { text: i.t }), el('div', { text: i.s })])));
+    c.appendChild(el('div', { class: 'note', text: '人数や金額は、客単価などから出した目安です。' }));
+  }
   const two = el('div', { class: 'two' }), L = el('div', {}), R = el('div', {});
   two.appendChild(L); two.appendChild(R); c.appendChild(two);
-  L.appendChild(el('h3', { text: '勤務時間・目標' }));
+  L.appendChild(el('h3', { text: '勤務時間' }));
   L.appendChild(tbl(['項目', '数字'], [
     ['勤務時間', s.hours + '時間' + (s.base ? '／規定 ' + s.base + '時間' : '')],
     ['　うち本人の記録', (s.hoursRec || 0) + '時間'],
-    ['　うちサロンボードの出勤枠から', (s.hoursDraft || 0) + '時間'],
-    ['今月の目標', s.target ? yen(s.target) + (s.linked ? '（達成 ' + pct(cur.total, s.target) + '）' : '') : '未設定']
+    ['　うちサロンボードの出勤枠から', (s.hoursDraft || 0) + '時間']
   ], [0, 1]));
   if (s.repeat) {
     L.appendChild(el('h3', { text: 'リピート（' + mLabel(s.repeat.month) + 'に来たお客様）' }));
