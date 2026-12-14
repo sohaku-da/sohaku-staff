@@ -122,8 +122,25 @@ function backTable(list, withStaff) {
     el('th', { text: 'お客様' }), el('th', { text: '戻った日' }), el('th', { class: 'num', text: '間隔' }), el('th', { text: '' })
   ])]), tb])]);
 }
+function bdayTable(list, withStaff) {
+  const tb = el('tbody', {});
+  list.forEach(r => tb.appendChild(el('tr', {}, [
+    el('td', { class: 'nm' }, [document.createTextNode(r.name), who(r, withStaff)]),
+    el('td', {}, [document.createTextNode(Number(r.date.slice(0, 2)) + '/' + Number(r.date.slice(3))), r.passed ? el('span', { class: 'sub', text: '過ぎました' }) : null]),
+    el('td', { text: md(r.last) }), el('td', { class: 'num', text: r.count + '回' }), el('td', { text: r.future ? '予約あり' : '' })
+  ])));
+  return el('div', { class: 'scroll' }, [el('table', {}, [el('thead', {}, [el('tr', {}, [
+    el('th', { text: 'お客様' }), el('th', { text: '誕生日' }), el('th', { text: '最終来店' }), el('th', { class: 'num', text: '来店' }), el('th', { text: '' })
+  ])]), tb])]);
+}
 function sections(box, d, withStaff) {
   const a = d.list.filter(r => r.level === 1), b = d.list.filter(r => r.level === 2);
+  const bd = d.bday || [];
+  if (bd.length) {
+    box.appendChild(el('h2', {}, [document.createTextNode('もうすぐ誕生日'), el('small', { text: '今月 ' + bd.filter(r => !r.next).length + '人｜来月 ' + bd.filter(r => r.next).length + '人' })]));
+    box.appendChild(el('div', { class: 'note', text: '来店3回以上のお客様と、新規のお客様のうち、サロンボードに誕生日が入っている人です。' }));
+    box.appendChild(bdayTable(bd, withStaff));
+  }
   if (d.back.length) {
     const c = d.back.filter(r => r.contacted).length;
     box.appendChild(el('h2', {}, [document.createTextNode('おかえりなさい'), el('small', { text: 'この60日で' + d.back.length + '人が戻ってきました' + (c ? '（うち' + c + '人は連絡のあと）' : '') })]));
@@ -182,7 +199,7 @@ function adminView() {
     $('msg').textContent = upd ? 'サロンボードのお客様情報（' + upd + '）' : 'お客様のデータはまだ取り込まれていません';
     store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
     d.stores.forEach(s => store.appendChild(el('option', { value: s, text: s })));
-    const every = d.list.concat(d.fresh, d.back);
+    const every = d.list.concat(d.fresh, d.back, d.bday || []);
     const fillStaff = () => {
       const names = [...new Set(every.filter(r => !store.value || r.store === store.value).map(r => r.stylist || '担当不明'))].sort();
       staff.innerHTML = ''; staff.appendChild(el('option', { value: '', text: 'すべてのスタイリスト' }));
@@ -190,7 +207,7 @@ function adminView() {
     };
     const draw = () => {
       const ok = r => (!store.value || r.store === store.value) && (!staff.value || (r.stylist || '担当不明') === staff.value);
-      const v = { list: d.list.filter(ok), fresh: d.fresh.filter(ok), back: d.back.filter(ok) };
+      const v = { list: d.list.filter(ok), fresh: d.fresh.filter(ok), back: d.back.filter(ok), bday: (d.bday || []).filter(ok) };
       box.innerHTML = '';
       box.appendChild(stats(v));
       sections(box, v, true);
