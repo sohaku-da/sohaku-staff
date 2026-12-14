@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>sohaku 面談シート</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:14px; line-height:1.6; }
+  header { border-bottom:2px solid var(--ink); padding:18px 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
+  main { max-width:900px; margin:0 auto; padding:20px; }
+  h2 { font-size:13px; letter-spacing:.14em; margin:28px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  h3 { font-size:12px; letter-spacing:.1em; margin:16px 0 4px; font-weight:600; }
+  label { display:block; font-size:12px; color:var(--mute); letter-spacing:.08em; margin:12px 0 4px; }
+  input, select { font:inherit; padding:10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; border:1px solid var(--ink); padding:10px 18px; font:inherit; letter-spacing:.1em; cursor:pointer; text-decoration:none; margin:10px 8px 0 0; }
+  .btn.ghost { background:#fff; color:var(--ink); }
+  .msg { min-height:22px; margin-top:10px; font-size:13px; color:var(--mute); }
+  .msg.err { color:var(--warn); }
+  .note { font-size:12px; color:var(--mute); margin-top:4px; }
+  .bar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:0 14px; }
+  pre.sum { white-space:pre-wrap; font:inherit; background:var(--soft); padding:14px 16px; margin:0; }
+  .card { border:1px solid var(--ink); padding:18px 20px; margin:22px 0; }
+  .card .hd { display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--ink); padding-bottom:6px; }
+  .card .hd b { font-size:18px; }
+  .card .hd span { font-size:12px; color:var(--mute); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; margin-top:12px; }
+  .stats div { border:1px solid var(--line); padding:8px 10px; }
+  .stats small { display:block; font-size:11px; color:var(--mute); }
+  .stats b { font-size:16px; font-variant-numeric:tabular-nums; }
+  .stats i { font-style:normal; font-size:11px; color:var(--mute); margin-left:6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; }
+  th { font-size:11px; color:var(--mute); font-weight:400; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; }
+  .memo { border:1px solid var(--line); height:64px; margin-top:4px; }
+  .scroll { overflow-x:auto; }
+  @media (max-width:640px) { .two { grid-template-columns:1fr; } }
+  @media print {
+    header, .bar, .msg, .noprint { display:none !important; }
+    main { max-width:none; padding:0; }
+    .card { border:none; margin:0; padding:0; page-break-after:always; }
+    .sumbox { page-break-after:always; }
+    body { font-size:11pt; }
+  }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1>面談シート・月次まとめ</h1></header>
+<main><div id="app">読み込み中…</div></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const P = new URLSearchParams(location.search), KEY = P.get('admin') || '';
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'class') n.className = attrs[k]; else if (k.slice(0, 2) === 'on') n[k] = attrs[k]; else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const clean = (e) => String((e && e.message) || e).replace(/^Error:\s*/, '');
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json(), () => { throw '通信できませんでした。'; })
+  .then(r => { if (r.error) throw clean(r.error); return r.result; });
+const yen = (n) => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
+const pct = (a, b) => b ? Math.round(a / b * 100) + '％' : '－';
+const diff = (a, b) => b ? (a >= b ? '+' : '−') + Math.abs(Math.round((a - b) / b * 100)) + '％' : '';
+const mLabel = (ym) => Number(ym.slice(5)) + '月';
+const stat = (label, value, sub) => el('div', {}, [el('small', { text: label }), el('b', { text: value }), sub ? el('i', { text: sub }) : null]);
+const tbl = (head, rows, nums) => el('div', { class: 'scroll' }, [el('table', {}, [
+  el('thead', {}, [el('tr', {}, head.map((h, i) => el('th', { class: nums && nums[i] ? 'num' : '', text: h })))]),
+  el('tbody', {}, rows.map(r => el('tr', {}, r.map((c, i) => el('td', { class: nums && nums[i] ? 'num' : '', text: c })))))
+])]);
+
+function card(s, ym) {
+  const c = el('div', { class: 'card' });
+  c.dataset.store = s.store;
+  c.appendChild(el('div', { class: 'hd' }, [el('b', { text: s.name }), el('span', { text: s.store + '｜' + Number(ym.slice(0, 4)) + '年' + mLabel(ym) })]));
+  if (!s.linked) { c.appendChild(el('div', { class: 'note', text: 'サロンボードの名前が設定されていないため、売上の数字は出せません。' })); }
+  const h = s.history, cur = h[h.length - 1], prev = h[h.length - 2];
+  if (s.linked) {
+    c.appendChild(el('div', { class: 'stats' }, [
+      stat('総売上', yen(cur.total), prev.total ? '前月比 ' + diff(cur.total, prev.total) : ''),
+      stat('指名売上', yen(cur.nom), cur.total ? '売上の' + pct(cur.nom, cur.total) : ''),
+      stat('客数', cur.count + '人', '指名 ' + cur.nomCount + '人'),
+      stat('客単価', yen(cur.unit), prev.unit ? '前月比 ' + diff(cur.unit, prev.unit) : ''),
+      stat('新規', cur.nw + '人'),
+      stat('店販', yen(cur.goods), cur.total ? '売上の' + pct(cur.goods, cur.total) : '')
+    ]));
+    c.appendChild(el('h3', { text: '半年の流れ' }));
+    c.appendChild(tbl(['月', '総売上', '指名売上', '客数', '指名', '客単価', '新規'], h.map(r => [mLabel(r.ym), yen(r.total), yen(r.nom), r.count + '人', r.nomCount + '人', yen(r.unit), r.nw + '人']), [0, 1, 1, 1, 1, 1, 1]));
+  }
+  const two = el('div', { class: 'two' }), L = el('div', {}), R = el('div', {});
+  two.appendChild(L); two.appendChild(R); c.appendChild(two);
+  L.appendChild(el('h3', { text: '勤務時間・目標' }));
+  L.appendChild(tbl(['項目', '数字'], [
+    ['勤務時間（本人の記録）', s.hours + '時間' + (s.base ? '／規定 ' + s.base + '時間' : '')],
+    ['今月の目標', s.target ? yen(s.target) + (s.linked ? '（達成 ' + pct(cur.total, s.target) + '）' : '') : '未設定']
+  ], [0, 1]));
+  if (s.repeat) {
+    L.appendChild(el('h3', { text: 'リピート（' + mLabel(s.repeat.month) + 'に来たお客様）' }));
+    L.appendChild(tbl(['項目', '数字'], [['新規の再来率（3ヶ月以内）', s.repeat.nw3 + '％'], ['新規の再来率（6ヶ月以内）', s.repeat.nw6 + '％'], ['全体の再来率（6ヶ月以内）', s.repeat.all6 + '％']], [0, 1]));
+  }
+  if (s.risk) {
+    L.appendChild(el('h3', { text: '失客しそうなお客様（いま）' }));
+    L.appendChild(tbl(['項目', '人数'], [['そろそろ来る頃を過ぎた', s.risk.soon + '人'], ['かなり空いている', s.risk.far + '人'], ['新規で2回目がまだ', s.risk.fresh + '人'], ['来店3回以上のお客様（1年以内）', s.risk.tracked + '人']], [0, 1]));
+  }
+  const sx = s.stats;
+  if (sx && sx.menu.length) {
+    const tot = sx.menu.reduce((a, m) => a + m.sales, 0);
+    R.appendChild(el('h3', { text: 'メニューの内訳' }));
+    R.appendChild(tbl(['メニュー', '売上', '割合'], sx.menu.slice(0, 6).map(m => [m.name, yen(m.sales), pct(m.sales, tot)]), [0, 1, 1]));
+  }
+  if (sx && sx.route.length) {
+    const tot = sx.route.reduce((a, r) => a + r.count, 0);
+    R.appendChild(el('h3', { text: '予約がどこから入ったか' }));
+    R.appendChild(tbl(['予約経路', '件数', '割合'], sx.route.map(r => [r.name === '電話(自社)' ? 'サロンで入力した予約' : r.name, r.count + '件', pct(r.count, tot)]), [0, 1, 1]));
+  }
+  if (sx && sx.cancel) {
+    const all = sx.cancel.ok + sx.cancel.cancel + sx.cancel.noshow;
+    R.appendChild(el('h3', { text: 'キャンセル' }));
+    R.appendChild(tbl(['項目', '数字'], [['キャンセル率', pct(sx.cancel.cancel + sx.cancel.noshow, all)], ['キャンセル', sx.cancel.cancel + '件'], ['無断キャンセル', sx.cancel.noshow + '件']], [0, 1]));
+  }
+  c.appendChild(el('h3', { text: 'よかったこと' })); c.appendChild(el('div', { class: 'memo' }));
+  c.appendChild(el('h3', { text: '次の1か月でやること' })); c.appendChild(el('div', { class: 'memo' }));
+  return c;
+}
+
+function view() {
+  const app = $('app'); app.innerHTML = '';
+  const now = new Date(), d = new Date(now.getFullYear(), now.getMonth() - (now.getDate() <= 5 ? 1 : 0), 1);
+  const ym = el('input', { type: 'month', id: 'ym', value: P.get('ym') || (d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)) });
+  const store = el('select', { id: 'fStore' });
+  app.appendChild(el('div', { class: 'bar' }, [
+    el('div', {}, [el('label', { text: '月' }), ym]), el('div', {}, [el('label', { text: '店舗' }), store]),
+    el('button', { class: 'btn', text: '印刷・PDF', onclick: () => window.print() }),
+    el('a', { class: 'btn ghost', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+  ]));
+  app.appendChild(el('div', { class: 'msg', id: 'msg' }));
+  const box = el('div', {}); app.appendChild(box);
+  const filter = () => { box.querySelectorAll('.card').forEach(c => { c.style.display = !store.value || c.dataset.store === store.value ? '' : 'none'; }); };
+  const load = () => {
+    $('msg').className = 'msg'; $('msg').textContent = '読み込み中…（10秒ほどかかります）'; box.innerHTML = '';
+    run('getReviewSheets', KEY, ym.value).then(d => {
+      $('msg').textContent = '';
+      const stores = [...new Set(d.sheets.map(s => s.store))];
+      const keep = store.value; store.innerHTML = ''; store.appendChild(el('option', { value: '', text: 'すべての店舗' }));
+      stores.forEach(s => store.appendChild(el('option', { value: s, text: s }))); store.value = keep;
+      const sb = el('div', { class: 'sumbox' });
+      sb.appendChild(el('h2', { text: '月次まとめ' }));
+      sb.appendChild(d.summary ? el('pre', { class: 'sum', text: d.summary }) : el('div', { class: 'note', text: 'この月の売上はまだ取り込まれていません。' }));
+      sb.appendChild(el('div', { class: 'note', text: '金額はサロンボードの税込です。同じ内容が、毎月3日の朝に通知メールへ届きます（前の月のぶん）。' }));
+      box.appendChild(sb);
+      box.appendChild(el('h2', { class: 'noprint', text: '面談シート（1人1枚）' }));
+      d.sheets.forEach(s => box.appendChild(card(s, d.ym)));
+      filter();
+    }).catch(e => { $('msg').textContent = clean(e); $('msg').className = 'msg err'; });
+  };
+  ym.onchange = load; store.onchange = filter; load();
+}
+if (KEY) view(); else $('app').textContent = 'このリンクは無効です。';
+</script>
+</body>
+</html>
