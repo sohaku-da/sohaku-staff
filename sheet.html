@@ -131,6 +131,13 @@ function card(s, ym) {
     R.appendChild(el('h3', { text: 'キャンセル' }));
     R.appendChild(tbl(['項目', '数字'], [['キャンセル率', pct(sx.cancel.cancel + sx.cancel.noshow, all)], ['キャンセル', sx.cancel.cancel + '件'], ['無断キャンセル', sx.cancel.noshow + '件']], [0, 1]));
   }
+  if (s.risk && s.risk.soonList) {
+    const md = (x) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(x || ''); return m ? Number(m[1]) + '/' + Number(m[2]) + '/' + Number(m[3]) : (x || '－'); };
+    c.appendChild(el('h3', { text: 'そろそろ来る頃を過ぎたお客様（' + s.risk.soonList.length + '人）' }));
+    c.appendChild(s.risk.soonList.length ? tbl(['お客様', '最終来店', '空いた日数', '来店', '連絡'], s.risk.soonList.map(r => [r.name, md(r.last), r.days + '日', r.count + '回', r.contacted ? '済' : '']), [0, 0, 1, 1, 0]) : el('div', { class: 'note', text: '該当するお客様はいません。' }));
+    c.appendChild(el('h3', { text: '新規で2回目がまだのお客様（' + s.risk.freshList.length + '人）' }));
+    c.appendChild(s.risk.freshList.length ? tbl(['お客様', '初めての来店', 'それから', '連絡'], s.risk.freshList.map(r => [r.name, md(r.last), r.days + '日', r.contacted ? '済' : '']), [0, 0, 1, 0]) : el('div', { class: 'note', text: '該当するお客様はいません。' }));
+  }
   c.appendChild(el('h3', { text: 'よかったこと' })); c.appendChild(el('div', { class: 'memo' }));
   c.appendChild(el('h3', { text: '次の1か月でやること' })); c.appendChild(el('div', { class: 'memo' }));
   return c;
