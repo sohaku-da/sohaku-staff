@@ -101,7 +101,9 @@ function card(s, ym) {
   two.appendChild(L); two.appendChild(R); c.appendChild(two);
   L.appendChild(el('h3', { text: '勤務時間・目標' }));
   L.appendChild(tbl(['項目', '数字'], [
-    ['勤務時間（本人の記録）', s.hours + '時間' + (s.base ? '／規定 ' + s.base + '時間' : '')],
+    ['勤務時間', s.hours + '時間' + (s.base ? '／規定 ' + s.base + '時間' : '')],
+    ['　うち本人の記録', (s.hoursRec || 0) + '時間'],
+    ['　うちサロンボードの出勤枠から', (s.hoursDraft || 0) + '時間'],
     ['今月の目標', s.target ? yen(s.target) + (s.linked ? '（達成 ' + pct(cur.total, s.target) + '）' : '') : '未設定']
   ], [0, 1]));
   if (s.repeat) {
@@ -117,6 +119,7 @@ function card(s, ym) {
     const tot = sx.menu.reduce((a, m) => a + m.sales, 0);
     R.appendChild(el('h3', { text: 'メニューの内訳' }));
     R.appendChild(tbl(['メニュー', '売上', '割合'], sx.menu.slice(0, 6).map(m => [m.name, yen(m.sales), pct(m.sales, tot)]), [0, 1, 1]));
+    if (s.linked && cur.option) R.appendChild(el('div', { class: 'note', text: 'サロリザ（LINE）からの予約の売上は「オプション」に入るため、この内訳には出ません。オプション売上 ' + yen(cur.option) + '。' }));
   }
   if (sx && sx.route.length) {
     const tot = sx.route.reduce((a, r) => a + r.count, 0);
