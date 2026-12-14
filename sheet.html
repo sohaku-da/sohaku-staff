@@ -119,7 +119,7 @@ function card(s, ym) {
     const tot = sx.menu.reduce((a, m) => a + m.sales, 0);
     R.appendChild(el('h3', { text: 'メニューの内訳' }));
     R.appendChild(tbl(['メニュー', '売上', '割合'], sx.menu.slice(0, 6).map(m => [m.name, yen(m.sales), pct(m.sales, tot)]), [0, 1, 1]));
-    if (s.linked && cur.option) R.appendChild(el('div', { class: 'note', text: 'サロリザ（LINE）からの予約の売上は「オプション」に入るため、この内訳には出ません。オプション売上 ' + yen(cur.option) + '。' }));
+    if (s.linked && cur.option) R.appendChild(el('div', { class: 'note', text: 'サロリザ・ネイリー・楽天・minimoからの予約の売上は、メニューごとに分かれないため、この内訳には出ません。この月は ' + yen(cur.option) + ' です。' }));
   }
   if (sx && sx.route.length) {
     const tot = sx.route.reduce((a, r) => a + r.count, 0);
