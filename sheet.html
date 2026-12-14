@@ -156,7 +156,8 @@ function view() {
   app.appendChild(el('div', { class: 'bar' }, [
     el('div', {}, [el('label', { text: '月' }), ym]), el('div', {}, [el('label', { text: '店舗' }), store]),
     el('button', { class: 'btn', text: '印刷・PDF', onclick: () => window.print() }),
-    MKEY ? el('a', { class: 'btn ghost', href: './customers.html?mgr=' + encodeURIComponent(MKEY), text: '失客しそうなお客様' }) : el('a', { class: 'btn ghost', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+    MKEY ? el('a', { class: 'btn ghost', href: './customers.html?mgr=' + encodeURIComponent(MKEY), text: '失客しそうなお客様' }) : el('a', { class: 'btn ghost', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' }),
+    MKEY && MKEY.charAt(0) !== 'm' ? el('a', { class: 'btn ghost', href: './?s=' + encodeURIComponent(MKEY), text: '自分のページへ戻る' }) : null
   ]));
   app.appendChild(el('div', { class: 'msg', id: 'msg' }));
   const box = el('div', {}); app.appendChild(box);

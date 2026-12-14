@@ -216,7 +216,7 @@ function adminView() {
   const store = el('select', { id: 'fStore' }), staff = el('select', { id: 'fStaff' });
   app.appendChild(el('div', { class: 'bar' }, [
     el('div', {}, [el('label', { text: '店舗' }), store]), el('div', {}, [el('label', { text: 'スタイリスト' }), staff]),
-    MKEY ? el('a', { class: 'btn', href: './sheet.html?mgr=' + encodeURIComponent(MKEY), text: '面談シートへ' }) : el('a', { class: 'btn', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
+    MKEY ? el('a', { class: 'btn', href: './sheet.html?mgr=' + encodeURIComponent(MKEY), text: '店舗のまとめへ' }) : el('a', { class: 'btn', href: './?admin=' + encodeURIComponent(KEY), text: '管理画面へ戻る' })
   ]));
   app.appendChild(el('div', { class: 'msg', id: 'msg', text: '読み込み中…' }));
   const box = el('div', {}); app.appendChild(box);
