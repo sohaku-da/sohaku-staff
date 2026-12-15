@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku 個人MT</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.6; }
+  header { border-bottom:2px solid var(--ink); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
+  main { max-width:720px; margin:0 auto; padding:18px 20px calc(32px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:30px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  .back { font-size:13px; color:var(--ink); }
+  .lead { font-size:13.5px; color:#333; margin:14px 0 0; }
+  .must { border:1px solid var(--ink); padding:10px 14px; margin-top:14px; font-size:13.5px; }
+  .must.todo { border-color:var(--warn); color:var(--warn); }
+  label.f { display:block; font-size:12px; color:var(--mute); letter-spacing:.08em; margin:16px 0 5px; }
+  .wish { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  input[type=date], select, textarea, input[type=text] { font:inherit; font-size:16px; padding:10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; width:100%; min-width:0; -webkit-appearance:none; appearance:none; }
+  textarea { min-height:96px; resize:vertical; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opts label { display:inline-flex; align-items:center; border:1px solid var(--ink); padding:8px 14px; font-size:14px; cursor:pointer; user-select:none; }
+  .opts input { position:absolute; opacity:0; pointer-events:none; }
+  .opts label.on { background:var(--ink); color:#fff; }
+  .opts label:focus-within { outline:2px solid #666; outline-offset:2px; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; border:1px solid var(--ink); padding:12px 26px; font:inherit; letter-spacing:.14em; cursor:pointer; margin-top:20px; border-radius:0; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .mini { font:inherit; font-size:12.5px; padding:6px 12px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; border-radius:0; }
+  .msg { min-height:22px; margin-top:10px; font-size:13.5px; color:var(--mute); }
+  .msg.err { color:var(--warn); }
+  .note { font-size:12.5px; color:var(--mute); margin-top:8px; }
+  .item { border-bottom:1px solid var(--line); padding:12px 0; font-size:14px; }
+  .item .hd { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .item .st { font-size:12px; border:1px solid var(--ink); padding:1px 8px; white-space:nowrap; }
+  .item .st.fix { background:var(--ink); color:#fff; }
+  .item .st.off { border-color:var(--line); color:var(--mute); }
+  .item .sub { color:var(--mute); font-size:12.5px; }
+  .item .fixed { font-weight:600; margin-top:4px; }
+  .item .memo { white-space:pre-wrap; font-size:13px; margin-top:4px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  .row input[type=text] { flex:1 1 180px; font-size:14px; padding:7px 9px; }
+  .row select { width:auto; font-size:14px; padding:7px 9px; }
+  .empty { color:var(--mute); font-size:14px; padding:10px 0; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">個人MTの申し込み</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const Q = new URLSearchParams(location.search);
+const TOKEN = Q.get('s') || '', KEY = Q.get('admin') || '';
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; });
+const pad = (n) => String(n).padStart(2, '0');
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const now = new Date();
+const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+const wishLabel = (w) => { const m = /^(\d{4})-(\d{2})-(\d{2}) (.+)$/.exec(w); if (!m) return w; const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return Number(m[2]) + '/' + Number(m[3]) + '（' + WD[d.getDay()] + '）' + m[4]; };
+const app = document.getElementById('app');
+const fail = (e) => app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) }));
+
+/* ---------- スタッフ ---------- */
+function staffView(d, flash) {
+  document.getElementById('title').textContent = '個人MTの申し込み　' + d.name;
+  const kids = [el('a', { class: 'back', href: './?s=' + encodeURIComponent(TOKEN), text: '← 自分のページへ' })];
+  kids.push(el('p', { class: 'lead', text: '佐々木・対馬との個人ミーティングを申し込めます。希望の日時を第3希望まで選んでください。日時が決まったら、このページの「申し込みの記録」に表示されます。' }));
+  if (d.must) kids.push(el('div', { class: 'must' + (d.doneThisMonth ? '' : ' todo'), text: d.doneThisMonth ? '報酬保証がある方は、毎月の個人MTが必須です。今月分は申し込み済みです。' : '報酬保証がある方は、毎月の個人MTが必須です。今月分の申し込みがまだです。' }));
+  if (flash) kids.push(el('p', { class: 'msg', text: flash }));
+
+  kids.push(el('h2', { text: '申し込む' }));
+  const wish = [];
+  ['第1希望', '第2希望', '第3希望'].forEach((lb, i) => {
+    const dt = el('input', { type: 'date', min: TODAY, 'aria-label': lb + 'の日付' });
+    const sl = el('select', { 'aria-label': lb + 'の時間' }, [el('option', { value: '', text: '時間を選ぶ' })].concat(d.slots.map(s => el('option', { value: s, text: s }))));
+    wish.push([dt, sl]);
+    kids.push(el('label', { class: 'f', text: lb }), el('div', { class: 'wish' }, [dt, sl]));
+  });
+  const pick = (name, list, type, first) => {
+    const box = el('div', { class: 'opts' });
+    list.forEach((t, i) => {
+      const inp = el('input', { type: type, name: name, value: t });
+      if (first && i === 0) inp.checked = true;
+      const lab = el('label', { class: inp.checked ? 'on' : '' }, [inp, el('span', { text: t })]);
+      inp.addEventListener('change', () => { box.querySelectorAll('label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); });
+      box.appendChild(lab);
+    });
+    return box;
+  };
+  const whoBox = pick('who', d.who, 'radio', true), topBox = pick('topic', d.topics, 'checkbox', false);
+  const memo = el('textarea', { maxlength: '1000', placeholder: '話したいことがあれば、先に書いておけます（任意）' });
+  const msg = el('p', { class: 'msg' });
+  const btn = el('button', { class: 'btn', type: 'button', text: '申し込む' });
+  btn.addEventListener('click', () => {
+    const wishes = wish.map(w => ({ d: w[0].value, s: w[1].value }));
+    const bad = (t) => { msg.className = 'msg err'; msg.textContent = t; };
+    if (wishes.some(w => !w.d || !w.s)) return bad('希望日と時間を、第3希望まで入れてください。');
+    if (wishes.some(w => w.d < TODAY)) return bad('希望日は今日以降の日付にしてください。');
+    const topics = [...topBox.querySelectorAll('input:checked')].map(i => i.value);
+    if (!topics.length) return bad('面談内容を1つ以上選んでください。');
+    const who = (whoBox.querySelector('input:checked') || {}).value || '特になし';
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '送信中…';
+    run('sendMt', TOKEN, { wishes: wishes, who: who, topics: topics, memo: memo.value })
+      .then(r => { staffView(r, '申し込みました。日時が決まったら、下の記録に表示されます。'); window.scrollTo(0, 0); })
+      .catch(e => { btn.disabled = false; bad(String(e.message || e)); });
+  });
+  kids.push(el('label', { class: 'f', text: '希望面談者' }), whoBox,
+    el('label', { class: 'f', text: '面談内容（複数選べます）' }), topBox,
+    el('label', { class: 'f', text: 'メモ（任意）' }), memo, btn, msg,
+    el('p', { class: 'note', text: '申し込みの内容は佐々木に届きます。希望面談者に「対馬」「両方」を選んだ場合は、対馬にも伝えます。ほかのスタッフには見えません。' }));
+
+  kids.push(el('h2', { text: '申し込みの記録' }));
+  if (!d.list.length) kids.push(el('p', { class: 'empty', text: 'まだ申し込みはありません。' }));
+  d.list.forEach(r => {
+    const it = el('div', { class: 'item' }, [
+      el('div', { class: 'hd' }, [el('span', { class: 'sub', text: r.at + ' に申し込み' }), el('span', { class: 'st' + (r.status === '確定' ? ' fix' : (r.status === '取り消し' || r.status === '済') ? ' off' : ''), text: r.status })]),
+      r.fixed ? el('div', { class: 'fixed', text: '決まった日時：' + r.fixed }) : null,
+      el('div', { text: r.wishes.map((w, i) => '第' + (i + 1) + '希望 ' + wishLabel(w)).join('　／　') }),
+      el('div', { class: 'sub', text: '希望面談者：' + r.who + '　／　内容：' + r.topics }),
+      r.memo ? el('div', { class: 'memo', text: r.memo }) : null
+    ]);
+    if (r.status === '受付中') {
+      const b = el('button', { class: 'mini', type: 'button', text: 'この申し込みを取り消す' });
+      b.addEventListener('click', () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'もう一度押すと取り消します'; return; } b.disabled = true; run('cancelMt', TOKEN, r.id).then(x => staffView(x, '取り消しました。')).catch(fail); });
+      it.appendChild(el('div', { class: 'row' }, [b]));
+    }
+    kids.push(it);
+  });
+  app.replaceChildren.apply(app, kids);
+}
+
+/* ---------- 管理（佐々木さん） ---------- */
+function adminView(d, flash) {
+  document.getElementById('title').textContent = '個人MTの申し込み（管理）';
+  const kids = [];
+  if (flash) kids.push(el('p', { class: 'msg', text: flash }));
+  kids.push(el('h2', { text: Number(d.ym.slice(5)) + '月：報酬保証がある人の申し込み' }));
+  kids.push(el('p', { class: d.missing.length ? 'must todo' : 'must', text: d.missing.length ? 'まだ申し込みがない人：' + d.missing.join('、') : '報酬保証がある人は、全員申し込み済みです（対象者がいない場合もこの表示です）。' }));
+  kids.push(el('h2', { text: '申し込み一覧' }));
+  if (!d.list.length) kids.push(el('p', { class: 'empty', text: 'まだ申し込みはありません。' }));
+  d.list.forEach(r => {
+    const fx = el('input', { type: 'text', value: r.fixed || '', maxlength: '60', placeholder: '決まった日時（例：12/20 13:00〜 吉）', 'aria-label': '決まった日時' });
+    const st = el('select', { 'aria-label': '状態' }, d.status.map(s => { const o = el('option', { value: s, text: s }); if (s === r.status) o.selected = true; return o; }));
+    const sv = el('button', { class: 'mini', type: 'button', text: '保存' });
+    fx.addEventListener('input', () => { if (fx.value.trim() && st.value === '受付中') st.value = '確定'; });
+    sv.addEventListener('click', () => { sv.disabled = true; run('setMt', KEY, r.id, st.value, fx.value).then(x => adminView(x, r.name + 'さんの申し込みを保存しました。')).catch(fail); });
+    kids.push(el('div', { class: 'item' }, [
+      el('div', { class: 'hd' }, [el('b', { text: r.name + '（' + r.store + '）' }), el('span', { class: 'st' + (r.status === '確定' ? ' fix' : (r.status === '取り消し' || r.status === '済') ? ' off' : ''), text: r.status })]),
+      el('div', { class: 'sub', text: r.at + ' に申し込み' }),
+      el('div', { text: r.wishes.map((w, i) => '第' + (i + 1) + '希望 ' + wishLabel(w)).join('　／　') }),
+      el('div', { class: 'sub', text: '希望面談者：' + r.who + '　／　内容：' + r.topics }),
+      r.memo ? el('div', { class: 'memo', text: r.memo }) : null,
+      el('div', { class: 'row' }, [fx, st, sv])
+    ]));
+  });
+  kids.push(el('p', { class: 'note', text: '「決まった日時」を入れて保存すると、本人のページに表示されます。本人への連絡（LINEなど）は別に行ってください。' }));
+  app.replaceChildren.apply(app, kids);
+}
+
+if (KEY) run('getMtAdmin', KEY).then(d => adminView(d)).catch(fail);
+else if (TOKEN) run('getMt', TOKEN).then(d => staffView(d)).catch(fail);
+else fail(new Error('リンクが正しくありません。'));
+</script>
+</body>
+</html>
