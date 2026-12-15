@@ -120,7 +120,7 @@ function staffView(d, flash) {
   kids.push(el('label', { class: 'f', text: '希望面談者' }), whoBox,
     el('label', { class: 'f', text: '面談内容（複数選べます）' }), topBox,
     el('label', { class: 'f', text: 'メモ（任意）' }), memo, btn, msg,
-    el('p', { class: 'note', text: '申し込みの内容は佐々木に届きます。希望面談者に「対馬」「両方」を選んだ場合は、対馬にも伝えます。ほかのスタッフには見えません。' }));
+    el('p', { class: 'note', text: '申し込みの内容は、佐々木と対馬に届きます。それ以外のスタッフには見えません。' }));
 
   kids.push(el('h2', { text: '申し込みの記録' }));
   if (!d.list.length) kids.push(el('p', { class: 'empty', text: 'まだ申し込みはありません。' }));
