@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku カレンダー</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.6; }
+  header { border-bottom:2px solid var(--ink); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
+  main { max-width:720px; margin:0 auto; padding:16px 12px calc(28px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:28px 4px 6px; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:0 4px; }
+  .back { font-size:13px; color:var(--ink); }
+  .seg { display:inline-flex; border:1px solid var(--ink); }
+  .seg button { font:inherit; font-size:13px; padding:6px 14px; border:0; background:#fff; color:var(--ink); cursor:pointer; letter-spacing:.08em; }
+  .seg button.on { background:var(--ink); color:#fff; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:16px 4px 10px; }
+  .month b { font-size:19px; letter-spacing:.06em; font-weight:600; }
+  .month button { font:inherit; font-size:18px; width:44px; height:40px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
+  .month button:disabled { opacity:.25; cursor:default; }
+  .stats { display:grid; grid-template-columns:repeat(4, 1fr); border:1px solid var(--ink); margin:0 4px 14px; }
+  .stats div { padding:8px 8px; border-right:1px solid var(--line); min-width:0; }
+  .stats div:last-child { border-right:0; }
+  .stats small { display:block; font-size:10.5px; color:var(--mute); letter-spacing:.04em; white-space:nowrap; }
+  .stats b { font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cal { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border-top:1px solid var(--ink); border-left:1px solid var(--line); }
+  .cal .wd { font-size:11px; color:var(--mute); text-align:center; padding:5px 0; border-right:1px solid var(--line); border-bottom:1px solid var(--ink); }
+  .cal .wd.sun, .cell.sun .dn { color:var(--warn); }
+  .cell { position:relative; min-height:66px; padding:4px 3px 5px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); font:inherit; text-align:left; background:#fff; color:var(--ink); cursor:pointer; border-top:0; border-left:0; border-radius:0; overflow:hidden; display:block; width:100%; }
+  .cell.blank { cursor:default; background:#fafafa; }
+  .cell .dn { font-size:11.5px; line-height:1.2; display:block; }
+  .cell .sl { display:block; font-size:10.5px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; margin-top:5px; white-space:nowrap; line-height:1.25; }
+  .cell .hr { display:block; font-size:10.5px; color:var(--mute); font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.3; }
+  .cell.dark .hr { color:#e2e2e2; } .cell.dark { color:#fff; } .cell.dark.sun .dn { color:#ffd9c2; }
+  .cell.today { outline:2px solid var(--ink); outline-offset:-2px; }
+  .cell.sel { box-shadow:inset 0 -4px 0 var(--ink); } .cell.dark.sel { box-shadow:inset 0 -4px 0 #fff; }
+  .note { font-size:12px; color:var(--mute); margin:8px 4px 0; }
+  .msg { min-height:22px; margin:10px 4px; font-size:13px; color:var(--mute); }
+  .msg.err { color:var(--warn); }
+  .day { border:1px solid var(--ink); margin:14px 4px 0; padding:12px 14px; }
+  .day h3 { margin:0 0 6px; font-size:14px; letter-spacing:.08em; }
+  .kv { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .kv:last-child { border-bottom:0; }
+  .kv span:first-child { color:var(--mute); font-size:12.5px; }
+  .kv span:last-child { font-variant-numeric:tabular-nums; text-align:right; }
+  .scroll { overflow-x:auto; margin:0 4px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:right; padding:8px 5px; border-bottom:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th { font-size:11px; color:var(--mute); letter-spacing:.06em; font-weight:400; }
+  th:first-child, td:first-child { text-align:left; }
+  .barcell { width:34%; } .bar { height:8px; background:var(--ink); min-width:1px; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">カレンダー</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const TOKEN = new URLSearchParams(location.search).get('s') || '';
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; });
+const pad = (n) => String(n).padStart(2, '0');
+const now = new Date();
+const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+const THIS_YM = TODAY.slice(0, 7);
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+let ym = THIS_YM, incl = false, data = null, sel = '';
+try { incl = localStorage.getItem('calTax') === 'in'; } catch (e) {}
+
+const tax = (v) => incl ? v : Math.round(v / 1.1);
+const yen = (v) => '¥' + Math.round(v).toLocaleString('ja-JP');
+const num = (v) => Math.round(v).toLocaleString('ja-JP');
+const hrs = (h) => (Math.round(h * 100) / 100) + '時間';
+const shiftYm = (s, d) => { const t = new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1 + d, 1); return t.getFullYear() + '-' + pad(t.getMonth() + 1); };
+
+function load() {
+  const app = document.getElementById('app');
+  if (!TOKEN) { app.replaceChildren(el('p', { class: 'msg err', text: 'リンクが正しくありません。' })); return; }
+  if (!data) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
+  const want = ym;
+  run('getCalendar', TOKEN, want).then(d => { if (want !== ym) return; data = d; sel = (want === THIS_YM) ? TODAY : ''; render(); })
+    .catch(e => { app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })); });
+}
+
+function render() {
+  const app = document.getElementById('app');
+  document.getElementById('title').textContent = 'カレンダー　' + data.name;
+  const S = {}, H = {};
+  data.sales.forEach(x => { S[x.d] = x; });
+  data.hours.forEach(x => { H[x.d] = (H[x.d] || 0) + x.h; });
+  const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), last = new Date(y, m, 0).getDate(), first = new Date(y, m - 1, 1).getDay();
+  let total = 0, hsum = 0, hsumSold = 0, days = 0, max = 0, cnt = 0;
+  for (let d = 1; d <= last; d++) {
+    const k = ym + '-' + pad(d), s = S[k], h = H[k] || 0;
+    if (s) { total += s.total; cnt += s.count; if (s.total > max) max = s.total; }
+    if (h > 0) { days++; if (k <= TODAY) { hsum += h; hsumSold += h; } }
+  }
+  const seg = el('div', { class: 'seg' }, [
+    el('button', { class: incl ? '' : 'on', text: '税抜', on: { click: () => setTax(false) } }),
+    el('button', { class: incl ? 'on' : '', text: '税込', on: { click: () => setTax(true) } })
+  ]);
+  const top = el('div', { class: 'top' }, [el('a', { class: 'back', href: './?s=' + encodeURIComponent(TOKEN), text: '← 自分のページへ' }), seg]);
+  const nextB = el('button', { text: '›', 'aria-label': '次の月', on: { click: () => { ym = shiftYm(ym, 1); data = null; load(); } } });
+  if (ym >= THIS_YM) nextB.disabled = true;
+  const month = el('div', { class: 'month' }, [
+    el('button', { text: '‹', 'aria-label': '前の月', on: { click: () => { ym = shiftYm(ym, -1); data = null; load(); } } }),
+    el('b', { text: y + '年' + m + '月' }), nextB
+  ]);
+  const stat = (label, v) => el('div', {}, [el('small', { text: label }), el('b', { text: v })]);
+  const stats = el('div', { class: 'stats' }, [
+    stat('売上（' + (incl ? '税込' : '税抜') + '）', yen(tax(total))),
+    stat('出勤時間', hsum ? hrs(hsum) : '—'),
+    stat('1時間あたり', hsumSold ? yen(tax(total) / hsumSold) : '—'),
+    stat('お客様', cnt + '人')
+  ]);
+  const cal = el('div', { class: 'cal' });
+  WD.forEach((w, i) => cal.appendChild(el('div', { class: 'wd' + (i === 0 ? ' sun' : ''), text: w })));
+  for (let i = 0; i < first; i++) cal.appendChild(el('div', { class: 'cell blank' }));
+  for (let d = 1; d <= last; d++) {
+    const k = ym + '-' + pad(d), s = S[k], h = H[k] || 0, wd = (first + d - 1) % 7;
+    const r = s && max ? s.total / max : 0;
+    const c = el('button', { type: 'button', class: 'cell' + (wd === 0 ? ' sun' : '') + (k === TODAY ? ' today' : '') + (k === sel ? ' sel' : '') + (r > 0.55 ? ' dark' : '') }, [
+      el('span', { class: 'dn', text: String(d) }),
+      el('span', { class: 'sl', text: s && s.total ? num(tax(s.total)) : (h ? '' : (k <= TODAY ? '休み' : '')) }),
+      el('span', { class: 'hr', text: h ? (Math.round(h * 10) / 10) + 'h' : '' })
+    ]);
+    if (r > 0) c.style.background = 'rgba(17,17,17,' + (0.05 + r * 0.8).toFixed(2) + ')';
+    if (!(s && s.total) && !h) c.querySelector('.sl').style.cssText = 'font-weight:400;color:#aaa';
+    c.addEventListener('click', () => { sel = k; render(); const p = document.getElementById('day'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    cal.appendChild(c);
+  }
+  const tail = (7 - (first + last) % 7) % 7;
+  for (let i = 0; i < tail; i++) cal.appendChild(el('div', { class: 'cell blank' }));
+
+  const kids = [top, month, stats, cal,
+    el('p', { class: 'note', text: '上の数字がその日の売上、下が出勤時間です。色が濃い日ほど売上が高い日です。日付を押すと内訳が出ます。' })];
+  if (sel && sel.slice(0, 7) === ym) kids.push(dayPanel(sel, S[sel], H[sel] || 0));
+
+  /* 曜日別の平均 */
+  const byW = WD.map(() => ({ n: 0, t: 0, h: 0 }));
+  for (let d = 1; d <= last; d++) {
+    const k = ym + '-' + pad(d); if (k > TODAY) break;
+    const s = S[k], h = H[k] || 0; if (!(s && s.total) && !h) continue;
+    const w = byW[(first + d - 1) % 7]; w.n++; w.t += s ? s.total : 0; w.h += h;
+  }
+  const wmax = Math.max.apply(null, byW.map(w => w.n ? w.t / w.n : 0));
+  if (wmax > 0) {
+    const tb = el('table', {}, [el('tr', {}, [el('th', { text: '曜日' }), el('th', { text: '出勤' }), el('th', { text: '1日の平均' }), el('th', { text: '1時間あたり' }), el('th', { class: 'barcell', text: '' })])]);
+    [1, 2, 3, 4, 5, 6, 0].forEach(i => {
+      const w = byW[i]; if (!w.n) return;
+      const bar = el('div', { class: 'bar' }); bar.style.width = Math.round(w.t / w.n / wmax * 100) + '%';
+      tb.appendChild(el('tr', {}, [el('td', { text: WD[i] }), el('td', { text: w.n + '日' }), el('td', { text: yen(tax(w.t / w.n)) }), el('td', { text: w.h ? yen(tax(w.t) / w.h) : '—' }), el('td', { class: 'barcell' }, [bar])]));
+    });
+    kids.push(el('h2', { text: '曜日別の平均' }), el('div', { class: 'scroll' }, [tb]));
+  }
+  /* 週ごと */
+  const weeks = [];
+  for (let d = 1; d <= last; d++) {
+    const wi = Math.floor((first + d - 1) / 7), k = ym + '-' + pad(d);
+    const w = weeks[wi] || (weeks[wi] = { from: d, to: d, t: 0, h: 0, c: 0 });
+    w.to = d; if (S[k]) { w.t += S[k].total; w.c += S[k].count; } if (k <= TODAY) w.h += H[k] || 0;
+  }
+  if (total > 0) {
+    const tb = el('table', {}, [el('tr', {}, [el('th', { text: '週' }), el('th', { text: '売上' }), el('th', { text: 'お客様' }), el('th', { text: '出勤時間' }), el('th', { text: '1時間あたり' })])]);
+    weeks.forEach(w => { if (!w) return; tb.appendChild(el('tr', {}, [el('td', { text: m + '/' + w.from + '〜' + w.to }), el('td', { text: yen(tax(w.t)) }), el('td', { text: w.c + '人' }), el('td', { text: w.h ? hrs(w.h) : '—' }), el('td', { text: w.h ? yen(tax(w.t) / w.h) : '—' })])); });
+    kids.push(el('h2', { text: '週ごと' }), el('div', { class: 'scroll' }, [tb]));
+  }
+  kids.push(el('p', { class: 'note', text: '売上はサロンボードの数字です' + (data.updated ? '（' + data.updated + ' 時点）' : '') + '。税抜は税込を1.1で割った数字です。出勤時間の入力・修正は、自分のページの「出勤時間」からできます。' }));
+  if (!data.sales.length) kids.push(el('p', { class: 'note', text: 'この月の日ごとの売上は、まだ読み込まれていません。' }));
+  app.replaceChildren.apply(app, kids);
+}
+
+function dayPanel(k, s, h) {
+  const d = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)));
+  const kv = (a, b) => el('div', { class: 'kv' }, [el('span', { text: a }), el('span', { text: b })]);
+  const box = el('div', { class: 'day', id: 'day' }, [el('h3', { text: (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）' })]);
+  if (!s && !h) { box.appendChild(el('p', { class: 'note', text: k > TODAY ? 'まだ数字がありません。' : '売上・出勤時間の記録はありません。' })); return box; }
+  if (s) {
+    box.appendChild(kv('売上', yen(Math.round(s.total / 1.1)) + '（税抜）　' + yen(s.total) + '（税込）'));
+    box.appendChild(kv('うち指名', yen(tax(s.nom)) + '　' + s.nomCount + '人'));
+    box.appendChild(kv('うちフリー', yen(tax(s.total - s.nom)) + '　' + Math.max(0, s.count - s.nomCount) + '人'));
+    box.appendChild(kv('内訳', '技術 ' + yen(tax(s.tech)) + '　店販 ' + yen(tax(s.goods))));
+    if (s.opt) box.appendChild(kv('サロリザ・ネイリー・楽天・minimoからの予約', yen(tax(s.opt))));
+    box.appendChild(kv('お客様', s.count + '人（新規 ' + s.nw + '・再来 ' + Math.max(0, s.count - s.nw) + '）'));
+    if (s.count) box.appendChild(kv('客単価', yen(tax(s.total) / s.count)));
+  }
+  box.appendChild(kv('出勤時間', h ? hrs(h) : '記録なし'));
+  if (s && h) box.appendChild(kv('1時間あたり', yen(tax(s.total) / h)));
+  return box;
+}
+function setTax(v) { incl = v; try { localStorage.setItem('calTax', v ? 'in' : 'ex'); } catch (e) {} render(); }
+load();
+</script>
+</body>
+</html>
