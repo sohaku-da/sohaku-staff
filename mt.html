@@ -7,11 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>sohaku 個人MT</title>
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter+Tight:wght@400;600;800&display=swap">
 <style>
-  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  :root { --ink:#141414; --line:#c9c9c9; --mute:#5c5c5c; --soft:#f4f4f4; --warn:#b3261e; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.6; }
+  body { margin:0; font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; color:var(--ink); background:#ececec; font-size:15px; line-height:1.6; }
   header { border-bottom:2px solid var(--ink); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
   header .brand { font-size:11px; letter-spacing:.35em; }
   header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
@@ -48,6 +49,10 @@
   .row input[type=text] { flex:1 1 180px; font-size:14px; padding:7px 9px; }
   .row select { width:auto; font-size:14px; padding:7px 9px; }
   .empty { color:var(--mute); font-size:14px; padding:10px 0; }
+  header { background:#141414 !important; color:#fff; border-bottom:4px solid #b3261e !important; }
+  header .brand { color:#bdbdbd; } header h1 { color:#fff; font-weight:700; }
+  td.num, th.num, .stats b, .kv span:last-child { font-family:"Inter Tight","Noto Sans JP",sans-serif; }
+  .stats { background:#fff; }
 </style>
 </head>
 <body>

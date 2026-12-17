@@ -7,11 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>sohaku カレンダー</title>
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter+Tight:wght@400;600;800&display=swap">
 <style>
-  :root { --ink:#111; --line:#d9d9d9; --mute:#777; --soft:#f4f4f4; --warn:#9a3b00; }
+  :root { --ink:#141414; --line:#c9c9c9; --mute:#5c5c5c; --soft:#f4f4f4; --warn:#b3261e; }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin:0; font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; font-size:15px; line-height:1.6; }
+  body { margin:0; font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; color:var(--ink); background:#ececec; font-size:15px; line-height:1.6; }
   header { border-bottom:2px solid var(--ink); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
   header .brand { font-size:11px; letter-spacing:.35em; }
   header h1 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.04em; }
@@ -21,7 +22,7 @@
   .back { font-size:13px; color:var(--ink); }
   .seg { display:inline-flex; border:1px solid var(--ink); }
   .seg button { font:inherit; font-size:13px; padding:6px 14px; border:0; background:#fff; color:var(--ink); cursor:pointer; letter-spacing:.08em; }
-  .seg button.on { background:var(--ink); color:#fff; }
+  .seg button.on { background:var(--ink); color:#fff; box-shadow:inset 0 -3px 0 #b3261e; }
   .month { display:flex; justify-content:space-between; align-items:center; margin:16px 4px 10px; }
   .month b { font-size:19px; letter-spacing:.06em; font-weight:600; }
   .month button { font:inherit; font-size:18px; width:44px; height:40px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
@@ -35,12 +36,12 @@
   .cal .wd { font-size:11px; color:var(--mute); text-align:center; padding:5px 0; border-right:1px solid var(--line); border-bottom:1px solid var(--ink); }
   .cal .wd.sun, .cell.sun .dn { color:var(--warn); }
   .cell { position:relative; min-height:66px; padding:4px 3px 5px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); font:inherit; text-align:left; background:#fff; color:var(--ink); cursor:pointer; border-top:0; border-left:0; border-radius:0; overflow:hidden; display:block; width:100%; }
-  .cell.blank { cursor:default; background:#fafafa; }
+  .cell.blank { cursor:default; background:#e2e2e2; }
   .cell .dn { font-size:11.5px; line-height:1.2; display:block; }
   .cell .sl { display:block; font-size:10.5px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; margin-top:5px; white-space:nowrap; line-height:1.25; }
   .cell .hr { display:block; font-size:10.5px; color:inherit; opacity:.72; font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.3; }
   .cell.dark { color:#fff; } .cell.dark.sun .dn { color:#ffd9c2; }
-  .cell.today { outline:2px solid var(--ink); outline-offset:-2px; }
+  .cell.today { outline:3px solid #b3261e; outline-offset:-3px; }
   .cell.sel { box-shadow:inset 0 -4px 0 var(--ink); } .cell.dark.sel { box-shadow:inset 0 -4px 0 #fff; }
   .note { font-size:12px; color:var(--mute); margin:8px 4px 0; }
   .msg { min-height:22px; margin:10px 4px; font-size:13px; color:var(--mute); }
@@ -57,6 +58,10 @@
   th { font-size:11px; color:var(--mute); letter-spacing:.06em; font-weight:400; }
   th:first-child, td:first-child { text-align:left; }
   .barcell { width:34%; } .bar { height:8px; background:var(--ink); min-width:1px; }
+  header { background:#141414 !important; color:#fff; border-bottom:4px solid #b3261e !important; }
+  header .brand { color:#bdbdbd; } header h1 { color:#fff; font-weight:700; }
+  td.num, th.num, .stats b, .kv span:last-child { font-family:"Inter Tight","Noto Sans JP",sans-serif; }
+  .stats { background:#fff; }
 </style>
 </head>
 <body>
