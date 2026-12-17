@@ -30,21 +30,46 @@
 <script>
   const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
   window.SOHAKU_API = API;
-  (async () => {
+  /* 速く開くための工夫：
+     1. 起動の確認・画面のプログラム・最初のデータ（出勤時間と売上）を同時に読み始める
+     2. 2回目からは、前回保存した画面をすぐ出し、裏で最新に更新する（お客様の情報は保存しない） */
+  (() => {
     const app = document.getElementById('app');
     const fail = () => { app.textContent = '読み込めませんでした。電波のよいところで、もう一度開いてください。'; };
     const q = new URLSearchParams(location.search);
     const p = { s: q.get('s') || '', admin: q.get('admin') || '' };
-    try {
-      const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'boot', args: [p] }) });
-      const j = await r.json();
-      window.SOHAKU_BOOT = j.result || { mode: 'none' };
+    const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const del = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+    const post = (fn, args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }).then(r => r.json());
+    const KB = 'sohaku_boot_' + p.s, KA = 'sohaku_app_v1';
+    let started = false;
+    const start = (boot, code) => {
+      if (started) return; started = true;
+      window.SOHAKU_BOOT = boot;
       const sc = document.createElement('script');
-      sc.src = API + '?asset=app&t=' + Date.now();
-      sc.onload = () => { const b = document.getElementById('boot'); if (b) b.remove(); };
-      sc.onerror = fail;
+      sc.textContent = code;
       document.body.appendChild(sc);
-    } catch (e) { fail(); }
+      const b = document.getElementById('boot'); if (b) b.remove();
+    };
+    /* 最初のデータを先に読み始める（スタッフのページだけ） */
+    window.SOHAKU_PRE = {};
+    if (p.s) {
+      const d = new Date(), ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      ['getMonth', 'getSales'].forEach(fn => { const args = [p.s, ym]; window.SOHAKU_PRE[fn + '|' + JSON.stringify(args)] = post(fn, args); });
+      Object.keys(window.SOHAKU_PRE).forEach(k => window.SOHAKU_PRE[k].catch(() => {}));
+    }
+    const bootP = post('boot', [p]).then(j => j.result || { mode: 'none' });
+    const codeP = fetch(API + '?asset=app&t=' + Date.now()).then(r => { if (!r.ok) throw new Error('asset'); return r.text(); });
+    let cachedBoot = null; const cachedCode = get(KA);
+    if (p.s) { try { cachedBoot = JSON.parse(get(KB) || 'null'); } catch (e) { cachedBoot = null; } }
+    if (cachedBoot && cachedBoot.mode === 'staff' && cachedBoot.token === p.s && cachedCode) start(cachedBoot, cachedCode);
+    codeP.then(code => { if (code && code.length > 1000) set(KA, code); }).catch(() => {});
+    bootP.then(boot => {
+      if (p.s && boot.mode === 'staff') set(KB, JSON.stringify(boot));
+      else if (p.s) { del(KB); if (started) location.reload(); }
+    }).catch(() => {});
+    Promise.all([bootP, codeP]).then(r => start(r[0], r[1])).catch(() => { if (!started) fail(); });
   })();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
