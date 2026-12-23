@@ -83,8 +83,8 @@ const now = new Date();
 const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
 const THIS_YM = TODAY.slice(0, 7);
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
-let ym = THIS_YM, incl = false, data = null, sel = '';
-try { incl = localStorage.getItem('calTax') === 'in'; } catch (e) {}
+let ym = THIS_YM, incl = true, data = null, sel = '';
+try { incl = localStorage.getItem('calTax') !== 'ex'; } catch (e) {}
 
 const tax = (v) => incl ? v : Math.round(v / 1.1);
 const yen = (v) => '¥' + Math.round(v).toLocaleString('ja-JP');
@@ -115,8 +115,8 @@ function render() {
     if (h > 0) { days++; if (k <= TODAY) { hsum += h; hsumSold += h; } }
   }
   const seg = el('div', { class: 'seg' }, [
-    el('button', { class: incl ? '' : 'on', text: '税抜', on: { click: () => setTax(false) } }),
-    el('button', { class: incl ? 'on' : '', text: '税込', on: { click: () => setTax(true) } })
+    el('button', { class: incl ? 'on' : '', text: '税込', on: { click: () => setTax(true) } }),
+    el('button', { class: incl ? '' : 'on', text: '税抜', on: { click: () => setTax(false) } })
   ]);
   const top = el('div', { class: 'top' }, [el('a', { class: 'back', href: './?s=' + encodeURIComponent(TOKEN), text: '← 自分のページへ' }), seg]);
   const nextB = el('button', { text: '›', 'aria-label': '次の月', on: { click: () => { ym = shiftYm(ym, 1); data = null; load(); } } });
