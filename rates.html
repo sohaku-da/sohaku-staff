@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku 歩合の達成状況</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter+Tight:wght@400;600;800&display=swap">
+<style>
+  :root { --ink:#141414; --line:#c9c9c9; --mute:#5c5c5c; --red:#b3261e; --num:"Inter Tight","Noto Sans JP",sans-serif; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; color:var(--ink); background:#ececec; font-size:15px; line-height:1.6; }
+  header { background:#141414; color:#fff; border-bottom:4px solid var(--red); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; color:#bdbdbd; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:700; letter-spacing:.04em; }
+  main { max-width:720px; margin:0 auto; padding:18px 20px calc(32px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:28px 0 0; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  .back { font-size:13px; color:var(--ink); }
+  .bar { display:flex; align-items:center; gap:10px; margin-top:14px; }
+  .bar label { font-size:12px; color:var(--mute); letter-spacing:.08em; }
+  input[type=month] { font:inherit; font-size:16px; padding:8px 10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; -webkit-appearance:none; appearance:none; }
+  .msg { min-height:22px; margin-top:10px; font-size:13.5px; color:var(--mute); }
+  .msg.err { color:var(--red); }
+  .note { font-size:12.5px; color:var(--mute); margin-top:14px; }
+  .c { background:#fff; border-bottom:1px solid var(--line); padding:12px 12px 12px; }
+  .c.hot { border-left:4px solid var(--red); padding-left:8px; }
+  .c .top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .c .nm { font-weight:700; font-size:15px; }
+  .c .rate { font-family:var(--num); font-weight:800; font-size:15px; white-space:nowrap; }
+  .c .rate small { font-family:"Noto Sans JP",sans-serif; font-weight:500; font-size:11.5px; color:var(--mute); margin-right:4px; }
+  .c .rate .to { color:var(--red); }
+  .st { display:flex; align-items:center; gap:10px; margin-top:6px; }
+  .dots { display:flex; gap:5px; flex:none; }
+  .dots i { width:16px; height:16px; border:2px solid var(--ink); display:block; }
+  .dots i.on { background:var(--ink); }
+  .dots.dn i { border-color:var(--red); }
+  .dots.dn i.on { background:var(--red); }
+  .st .t { font-size:14.5px; font-weight:700; line-height:1.4; }
+  .st .t.red { color:var(--red); }
+  .st .t small { display:block; font-size:12.5px; font-weight:500; color:var(--mute); }
+  .amt { display:flex; align-items:baseline; gap:8px; margin-top:8px; }
+  .amt .now { font-family:var(--num); font-size:20px; font-weight:800; }
+  .amt .of { font-size:12px; color:var(--mute); }
+  .amt .need { margin-left:auto; font-size:13.5px; font-weight:700; white-space:nowrap; }
+  .amt .need.red { color:var(--red); }
+  .track { height:6px; background:#e2e2e2; margin-top:5px; position:relative; }
+  .track i { position:absolute; left:0; top:0; bottom:0; background:var(--ink); }
+  .sub { font-size:12.5px; color:var(--mute); margin-top:8px; padding-top:7px; border-top:1px solid #eee; }
+  .sub b { color:var(--ink); font-weight:700; }
+  .sub b.red { color:var(--red); }
+  .off { font-size:13px; color:var(--mute); margin-top:4px; }
+  .empty { color:var(--mute); font-size:14px; padding:12px; background:#fff; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">歩合の達成状況</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const Q = new URLSearchParams(location.search);
+const KEY = Q.get('admin') || '';
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; });
+const pad = (n) => String(n).padStart(2, '0');
+const now = new Date();
+const THIS = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+const hrs = (n) => (Math.round((Number(n) || 0) * 100) / 100).toString();
+const mo = (s) => Number(s.slice(5)) + '月';
+const ymJ = (s) => Number(s.slice(0, 4)) + '年' + Number(s.slice(5)) + '月';
+const app = document.getElementById('app');
+let ym = THIS;
+
+function dots(n, cls) { const d = el('div', { class: 'dots' + (cls ? ' ' + cls : '') }); for (let i = 0; i < 3; i++) d.appendChild(el('i', i < n ? { class: 'on' } : {})); return d; }
+function status(dotsEl, main, sub, red) { return el('div', { class: 'st' }, [dotsEl, el('div', { class: 't' + (red ? ' red' : '') }, [document.createTextNode(main), sub ? el('small', { text: sub }) : null])]); }
+
+function card(r, d) {
+  const isThis = ym === THIS, tm = isThis ? '今月' : mo(ym);
+  const box = el('div', { class: 'c' }), kids = [];
+  const rate = el('span', { class: 'rate' }, [el('small', { text: 'フリー' })]);
+  if (r.free !== null && r.free !== undefined) rate.appendChild(document.createTextNode(r.free + '％'));
+  if (r.state === 'none') {
+    kids.push(el('div', { class: 'top' }, [el('span', { class: 'nm', text: r.name }), rate]));
+    kids.push(el('div', { class: 'off', text: 'フリー歩合の見直し：' + (r.why || '対象外') }));
+  } else {
+    const upOk = r.up && r.up.known && r.up.eligible;
+    if (upOk) rate.appendChild(el('span', { class: 'to', text: ' → ' + r.up.next + '％' }));
+    kids.push(el('div', { class: 'top' }, [el('span', { class: 'nm', text: r.name }), rate]));
+    const cnt = r.upHave + (r.over ? 1 : 0), left = 3 - cnt;
+    if (r.up) {
+      if (!r.up.known) kids.push(el('div', { class: 'off', text: '委託を始めた月が未登録のため、上がる条件を判定できません。' }));
+      else if (!r.up.eligible) kids.push(status(dots(Math.min(3, cnt)), Math.min(3, cnt) + 'か月達成中', r.up.next + '％の対象は ' + ymJ(r.up.from) + ' から（それまでは上がりません）', false));
+      else if (left <= 0) { kids.push(status(dots(3), '3か月達成！ ' + mo(d.applyFrom) + '分から' + r.up.next + '％', '毎月6日の見直しで自動的に切り替わります', true)); box.classList.add('hot'); }
+      else if (!r.over && left === 1) { kids.push(status(dots(cnt), '2か月達成中 ／ ' + tm + '達成で歩合UP', mo(d.applyFrom) + '分から' + r.up.next + '％', true)); box.classList.add('hot'); }
+      else if (r.over) kids.push(status(dots(cnt), cnt + 'か月達成中（' + tm + 'は達成済み）', 'あと' + left + 'か月続けると' + r.up.next + '％', false));
+      else kids.push(status(dots(cnt), cnt + 'か月達成中', tm + 'を含めてあと' + left + 'か月達成で' + r.up.next + '％', false));
+    } else kids.push(el('div', { class: 'off', text: 'フリー歩合はいちばん上の50％です。' }));
+    if (r.down && r.downHave >= 1 && !(upOk && cnt > 0)) {
+      if (r.over) kids.push(status(dots(r.downHave, 'dn'), r.downHave + 'か月下回り → ' + tm + 'は達成済み', 'このまま月を終えれば' + r.free + '％を維持', false));
+      else if (r.downHave >= 2) { kids.push(status(dots(2, 'dn'), '2か月下回り中 ／ ' + tm + 'も下回ると' + r.down.to + '％に戻る', mo(d.applyFrom) + '分から', true)); box.classList.add('hot'); }
+      else kids.push(status(dots(1, 'dn'), '1か月下回り中', '3か月続くと' + r.down.to + '％に戻ります', false));
+    }
+    const nowV = r.now === null ? 0 : r.now;
+    kids.push(el('div', { class: 'amt' }, [el('span', { class: 'now', text: r.now === null ? '–' : yen(nowV) }), el('span', { class: 'of', text: '／' + yen(r.goal) + '　' + tm + 'の指名売上（税抜）' }),
+      el('span', { class: 'need' + (r.over ? '' : ' red'), text: r.over ? '達成' : 'あと ' + yen(r.need) })]));
+    kids.push(el('div', { class: 'track' }, [el('i', { style: 'width:' + Math.min(100, nowV / r.goal * 100) + '%' })]));
+  }
+  if (r.nom) {
+    const n = r.nom, s = el('div', { class: 'sub' });
+    s.appendChild(document.createTextNode(tm + 'の指名歩合 '));
+    if (n.rate >= n.full) { s.appendChild(el('b', { text: n.rate + '％' })); s.appendChild(document.createTextNode('（' + (n.salesOk ? '技術売上クリア' : n.base ? '勤務時間クリア' : '条件なし') + '）')); }
+    else {
+      s.appendChild(el('b', { class: 'red', text: 'いまは' + n.rate + '％' }));
+      const parts = [];
+      if (n.base) parts.push('あと' + hrs(Math.max(0, n.base - n.hours)) + '時間');
+      parts.push('技術売上あと' + yen(Math.max(0, n.salesGoal - n.sales)));
+      s.appendChild(document.createTextNode('　' + parts.join(' か ') + ' で' + n.full + '％'));
+    }
+    kids.push(s);
+  }
+  kids.forEach(k => box.appendChild(k));
+  return box;
+}
+
+function view(d) {
+  const kids = [];
+  kids.push(el('a', { class: 'back', href: './?admin=' + encodeURIComponent(KEY), text: '← 管理画面へ' }));
+  const inp = el('input', { type: 'month', value: ym, max: THIS, id: 'ym' });
+  inp.addEventListener('change', () => { if (inp.value) { ym = inp.value; load(); } });
+  kids.push(el('div', { class: 'bar' }, [el('label', { for: 'ym', text: '表示する月' }), inp]));
+  const stores = [];
+  d.rows.forEach(r => { if (stores.indexOf(r.store) < 0) stores.push(r.store); });
+  stores.forEach(s => { kids.push(el('h2', { text: s })); d.rows.filter(r => r.store === s).forEach(r => kids.push(card(r, d))); });
+  kids.push(el('p', { class: 'note', text: 'フリー歩合は、税抜の指名売上が' + yen(d.goal) + 'を3か月続けて超えると、次の月の分から1段上がります（40％→45％は12か月目から、45％→50％は24か月目から）。3か月続けて下回ると、もとの歩合に戻ります。■は達成した月、赤い■は下回った月です。切り替えは毎月6日に自動で行います。月の途中の数字は、月末までの売上で変わります。' }));
+  app.replaceChildren(...kids);
+}
+function load() {
+  if (!KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'このリンクは無効です。' })); return; }
+  if (!app.querySelector('.c')) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
+  run('getPromoStatus', KEY, ym).then(view).catch(e => app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })));
+}
+load();
+</script>
+</body>
+</html>
