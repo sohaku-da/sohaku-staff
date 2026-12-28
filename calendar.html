@@ -27,11 +27,12 @@
   .month b { font-size:19px; letter-spacing:.06em; font-weight:600; }
   .month button { font:inherit; font-size:18px; width:44px; height:40px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
   .month button:disabled { opacity:.25; cursor:default; }
-  .stats { display:grid; grid-template-columns:repeat(4, 1fr); border:1px solid var(--ink); margin:0 4px 14px; }
-  .stats div { padding:8px 8px; border-right:1px solid var(--line); min-width:0; }
-  .stats div:last-child { border-right:0; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); border:1px solid var(--ink); margin:0 4px 14px; }
+  .stats div { padding:9px 10px; border-right:1px solid var(--line); min-width:0; }
+  .stats div:nth-child(2n) { border-right:0; }
+  .stats div:nth-child(-n+2) { border-bottom:1px solid var(--line); }
   .stats small { display:block; font-size:10.5px; color:var(--mute); letter-spacing:.04em; white-space:nowrap; }
-  .stats b { font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .stats b { font-size:18px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .cal { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border-top:1px solid var(--ink); border-left:1px solid var(--line); }
   .cal .wd { font-size:11px; color:var(--mute); text-align:center; padding:5px 0; border-right:1px solid var(--line); border-bottom:1px solid var(--ink); }
   .cal .wd.sun, .cell.sun .dn { color:var(--warn); }
