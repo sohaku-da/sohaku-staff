@@ -62,6 +62,12 @@
   header .brand { color:#bdbdbd; } header h1 { color:#fff; font-weight:700; }
   td.num, th.num, .stats b, .kv span:last-child { font-family:"Inter Tight","Noto Sans JP",sans-serif; }
   .stats { background:#fff; }
+  .pick { display:flex; gap:6px; overflow-x:auto; padding:10px 0 2px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .pick::-webkit-scrollbar { display:none; }
+  .pick button { flex:none; font:inherit; font-size:13px; padding:7px 13px; border:1px solid #141414; background:#fff; color:#141414; border-radius:0; cursor:pointer; white-space:nowrap; }
+  .pick button.on { background:#141414; color:#fff; font-weight:700; }
+  .pick.sub button { font-size:12.5px; padding:6px 11px; border-color:#9a9a9a; }
+  .pick.sub button.on { border-color:#b3261e; background:#b3261e; }
 </style>
 </head>
 <body>
@@ -69,7 +75,9 @@
 <main id="app"><p class="msg">読み込み中…</p></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
-const TOKEN = new URLSearchParams(location.search).get('s') || '';
+const Q = new URLSearchParams(location.search);
+const TOKEN = Q.get('s') || '', MGR = Q.get('mgr') || '', KEY = Q.get('admin') || '';
+let target = '', storeTab = '';
 const el = (tag, attrs, kids) => {
   const n = document.createElement(tag);
   Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
@@ -94,10 +102,11 @@ const shiftYm = (s, d) => { const t = new Date(Number(s.slice(0, 4)), Number(s.s
 
 function load() {
   const app = document.getElementById('app');
-  if (!TOKEN) { app.replaceChildren(el('p', { class: 'msg err', text: 'リンクが正しくありません。' })); return; }
+  if (!TOKEN && !MGR && !KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'リンクが正しくありません。' })); return; }
   if (!data) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
-  const want = ym;
-  run('getCalendar', TOKEN, want).then(d => { if (want !== ym) return; data = d; sel = (want === THIS_YM) ? TODAY : ''; render(); })
+  const want = ym, wt = target;
+  (TOKEN ? run('getCalendar', TOKEN, want) : MGR ? run('getCalendarMgr', MGR, want, wt) : run('getCalendarAdmin', KEY, want, wt))
+    .then(d => { if (want !== ym || wt !== target) return; data = d; if (d.id) { target = d.id; const t = (d.targets || []).find(x => x.id === d.id); storeTab = t ? t.store : ''; } sel = (want === THIS_YM) ? TODAY : ''; render(); })
     .catch(e => { app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })); });
 }
 
@@ -118,7 +127,7 @@ function render() {
     el('button', { class: incl ? 'on' : '', text: '税込', on: { click: () => setTax(true) } }),
     el('button', { class: incl ? '' : 'on', text: '税抜', on: { click: () => setTax(false) } })
   ]);
-  const top = el('div', { class: 'top' }, [el('a', { class: 'back', href: './?s=' + encodeURIComponent(TOKEN), text: '← 自分のページへ' }), seg]);
+  const top = el('div', { class: 'top' }, [el('a', { class: 'back', href: KEY ? './?admin=' + encodeURIComponent(KEY) : './?s=' + encodeURIComponent(TOKEN || MGR), text: KEY ? '← 管理画面へ' : '← 自分のページへ' }), seg]);
   const nextB = el('button', { text: '›', 'aria-label': '次の月', on: { click: () => { ym = shiftYm(ym, 1); data = null; load(); } } });
   if (ym >= THIS_YM) nextB.disabled = true;
   const month = el('div', { class: 'month' }, [
@@ -151,8 +160,8 @@ function render() {
   const tail = (7 - (first + last) % 7) % 7;
   for (let i = 0; i < tail; i++) cal.appendChild(el('div', { class: 'cell blank' }));
 
-  const kids = [top, month, stats, cal,
-    el('p', { class: 'note', text: '上の数字がその日の売上、下が出勤時間です。色が濃い日ほど売上が高い日です。日付を押すと内訳が出ます。' })];
+  const kids = [top].concat(pickers()).concat([month, stats, cal,
+    el('p', { class: 'note', text: '上の数字がその日の売上、下が出勤時間' + (data.group ? '（スタッフ全員の合計）' : '') + 'です。色が濃い日ほど売上が高い日です。日付を押すと内訳が出ます。' })]);
   if (sel && sel.slice(0, 7) === ym) kids.push(dayPanel(sel, S[sel], H[sel] || 0));
 
   /* 曜日別の平均 */
@@ -184,11 +193,26 @@ function render() {
     weeks.forEach(w => { if (!w) return; tb.appendChild(el('tr', {}, [el('td', { text: m + '/' + w.from + '〜' + w.to }), el('td', { text: yen(tax(w.t)) }), el('td', { text: w.c + '人' }), el('td', { text: w.h ? hrs(w.h) : '—' }), el('td', { text: w.h ? yen(tax(w.t) / w.h) : '—' })])); });
     kids.push(el('h2', { text: '週ごと' }), el('div', { class: 'scroll' }, [tb]));
   }
-  kids.push(el('p', { class: 'note', text: '売上はサロンボードの数字です' + (data.updated ? '（' + data.updated + ' 時点）' : '') + '。税抜は税込を1.1で割った数字です。出勤時間の入力・修正は、自分のページの「出勤時間」からできます。' }));
+  kids.push(el('p', { class: 'note', text: '売上はサロンボードの数字です' + (data.updated ? '（' + data.updated + ' 時点）' : '') + '。税抜は税込を1.1で割った数字です。' + (TOKEN ? '出勤時間の入力・修正は、自分のページの「出勤時間」からできます。' : '') }));
   if (!data.sales.length) kids.push(el('p', { class: 'note', text: 'この月の日ごとの売上は、まだ読み込まれていません。' }));
   app.replaceChildren.apply(app, kids);
 }
 
+function pickers() {
+  const ts = (data && data.targets) || [];
+  if (!ts.length) return [];
+  const go = (id) => { if (id === target) return; target = id; const t = ts.find(x => x.id === id); storeTab = t ? t.store : ''; render(); load(); };
+  const chip = (t, label) => el('button', { type: 'button', class: t.id === target ? 'on' : '', text: label, on: { click: () => go(t.id) } });
+  const out = [];
+  if (KEY) {
+    const stores = []; ts.forEach(t => { if (t.store && stores.indexOf(t.store) < 0) stores.push(t.store); });
+    const row = el('div', { class: 'pick' }, [chip(ts[0], '全店')]);
+    stores.forEach(s => { const b = el('button', { type: 'button', class: storeTab === s ? 'on' : '', text: s, on: { click: () => go('store|' + s) } }); row.appendChild(b); });
+    out.push(row);
+    if (storeTab) out.push(el('div', { class: 'pick sub' }, ts.filter(t => t.store === storeTab).map(t => chip(t, t.label))));
+  } else out.push(el('div', { class: 'pick' }, ts.map(t => chip(t, t.label))));
+  return out;
+}
 function dayPanel(k, s, h) {
   const d = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)));
   const kv = (a, b) => el('div', { class: 'kv' }, [el('span', { text: a }), el('span', { text: b })]);
