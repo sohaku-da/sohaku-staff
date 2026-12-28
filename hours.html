@@ -47,6 +47,22 @@
   .days td { padding:5px 0; border-top:1px solid #eee; }
   .days td.num { text-align:right; font-family:var(--num); font-weight:600; }
   .days td.k { color:var(--mute); font-size:12px; text-align:right; width:5em; }
+  .days td.ed { width:3.2em; text-align:right; }
+  .mini { font:inherit; font-size:12px; padding:3px 9px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; border-radius:0; }
+  .mini.warn { border-color:var(--red); color:var(--red); }
+  .mini.go { background:var(--ink); color:#fff; }
+  .form { border:1px solid var(--ink); padding:10px; margin:8px 0; background:#fafafa; }
+  .form .g { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .form label { display:block; font-size:11.5px; color:var(--mute); margin:6px 0 2px; }
+  .form input { font:inherit; font-size:16px; padding:7px 8px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; width:100%; min-width:0; -webkit-appearance:none; appearance:none; }
+  .form .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  .form .fm { font-size:12.5px; color:var(--red); min-height:18px; margin-top:6px; }
+  .add { margin-top:8px; }
+  .log { background:#fff; }
+  .log .it { border-bottom:1px solid var(--line); padding:9px 12px; font-size:13px; }
+  .log .it b { font-weight:700; }
+  .log .it .sub { color:var(--mute); font-size:12px; }
+  .log .it .chg { font-family:var(--num); }
   .empty { color:var(--mute); font-size:14px; padding:12px; background:#fff; }
 </style>
 </head>
@@ -73,6 +89,8 @@ const THIS = TODAY.slice(0, 7);
 const hrs = (n) => (Math.round((Number(n) || 0) * 100) / 100).toString();
 const app = document.getElementById('app');
 let ym = THIS;
+const OPEN = {};
+let LAST = null;
 
 function person(r, isThis) {
   const t = r.days.find(d => d.d === TODAY);
@@ -87,8 +105,11 @@ function person(r, isThis) {
   }
   const rows = r.days.map(d => {
     const dt = new Date(Number(d.d.slice(0, 4)), Number(d.d.slice(5, 7)) - 1, Number(d.d.slice(8)));
-    return el('tr', {}, [el('td', { text: Number(d.d.slice(5, 7)) + '/' + Number(d.d.slice(8)) + '（' + WD[dt.getDay()] + '）' }),
-      el('td', { text: d.s && d.e ? d.s + '〜' + d.e : '' }), el('td', { class: 'num', text: hrs(d.h) }), el('td', { class: 'k', text: d.k || '' })]);
+    const eb = el('button', { type: 'button', class: 'mini', text: '直す' });
+    const tr = el('tr', {}, [el('td', { text: Number(d.d.slice(5, 7)) + '/' + Number(d.d.slice(8)) + '（' + WD[dt.getDay()] + '）' }),
+      el('td', { text: d.s && d.e ? d.s + '〜' + d.e : '' }), el('td', { class: 'num', text: hrs(d.h) }), el('td', { class: 'k', text: d.k || '' }), el('td', { class: 'ed' }, [eb])]);
+    eb.addEventListener('click', () => { const nx = tr.nextSibling; if (nx && nx.classList && nx.classList.contains('fr')) { nx.remove(); return; } tr.after(el('tr', { class: 'fr' }, [el('td', { colspan: '5' }, [form(r, d)])])); });
+    return tr;
   });
   const box = el('div', { class: 'p' });
   const btn = el('button', { type: 'button', 'aria-expanded': 'false' }, [
@@ -97,10 +118,61 @@ function person(r, isThis) {
       el('span', { class: 'of', text: (r.base ? '／規定 ' + r.base + '時間　' : '') + r.days.length + '日' }),
       el('span', { class: 'rest' + (r.base && rest > 0 ? ' short' : ''), text: restTxt })]),
     track]);
-  btn.addEventListener('click', () => { const o = box.classList.toggle('open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  btn.addEventListener('click', () => { const o = box.classList.toggle('open'); OPEN[r.id] = o; btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
   box.appendChild(btn);
-  box.appendChild(el('div', { class: 'days' }, [rows.length ? el('table', {}, [el('tbody', {}, rows)]) : el('p', { class: 'note', text: 'この月の出勤はまだありません。' })]));
+  const addBtn = el('button', { type: 'button', class: 'mini', text: '＋ 日を足す' });
+  const addBox = el('div', { class: 'add' }, [addBtn]);
+  addBtn.addEventListener('click', () => { const f = addBox.querySelector('.form'); if (f) { f.remove(); return; } addBox.appendChild(form(r, null)); });
+  box.appendChild(el('div', { class: 'days' }, [rows.length ? el('table', {}, [el('tbody', {}, rows)]) : el('p', { class: 'note', text: 'この月の出勤はまだありません。' }), addBox]));
+  if (OPEN[r.id]) { box.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
   return box;
+}
+
+const t5 = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? pad(m[1]) + ':' + m[2] : ''; };
+function form(r, d) {
+  const fd = el('input', { type: 'date', value: d ? d.d : (ym === THIS ? TODAY : ym + '-01'), min: ym + '-01', max: ym + '-31' });
+  if (d) fd.disabled = true;
+  const fs = el('input', { type: 'time', value: d ? t5(d.s) : '' }), fe = el('input', { type: 'time', value: d ? t5(d.e) : '' });
+  const fb = el('input', { type: 'number', min: '0', step: '5', inputmode: 'numeric', value: d ? String(d.b || 0) : '0' });
+  const fm = el('input', { type: 'text', maxlength: '80', placeholder: '例：早朝の施術ぶんを追加' });
+  const msg = el('div', { class: 'fm' });
+  const save = el('button', { type: 'button', class: 'mini go', text: '保存する' });
+  const acts = [save];
+  const busy = (on) => { [save].concat(del ? [del] : []).forEach(b => { b.disabled = on; }); };
+  const done = (p) => p.then(x => { LAST = x; view(x); if (KEY) loadLog(); }).catch(e => { busy(false); msg.textContent = String(e.message || e); });
+  let del = null;
+  if (d && d.k === '記録') {
+    del = el('button', { type: 'button', class: 'mini warn', text: '記録を消す' });
+    let armed = false;
+    del.addEventListener('click', () => {
+      if (!armed) { armed = true; del.textContent = 'もう一度押すと消します'; return; }
+      busy(true); msg.textContent = '';
+      done(MGR ? run('deleteRecordMgr', MGR, r.id, d.d) : run('deleteRecordAdmin', KEY, r.id, d.d));
+    });
+    acts.push(del);
+  }
+  save.addEventListener('click', () => {
+    if (!fd.value || !fs.value || !fe.value) { msg.textContent = '日付と、出勤・退勤の時間を入れてください。'; return; }
+    busy(true); msg.textContent = '';
+    const rec = { date: fd.value, start: fs.value, end: fe.value, brk: fb.value, memo: fm.value };
+    done(MGR ? run('saveRecordMgr', MGR, r.id, rec) : run('saveRecordAdmin', KEY, r.id, rec));
+  });
+  return el('div', { class: 'form' }, [
+    el('div', { class: 'g' }, [el('div', {}, [el('label', { text: '日付' }), fd]), el('div', {}, [el('label', { text: '休憩（分）' }), fb])]),
+    el('div', { class: 'g' }, [el('div', {}, [el('label', { text: '出勤' }), fs]), el('div', {}, [el('label', { text: '退勤' }), fe])]),
+    el('label', { text: '理由（任意。本人の記録のメモに出ます）' }), fm,
+    el('div', { class: 'acts' }, acts), msg,
+    el('div', { class: 'note', text: '直した人の名前と、直す前・直した後の時間が履歴に残ります。' + (d && d.k === '下書き' ? 'この日はサロンボードの予定から数えた時間です。保存すると記録になります。' : '') })]);
+}
+function loadLog() {
+  const box = document.getElementById('log'); if (!box) return;
+  run('getAttLog', KEY, ym).then(list => {
+    if (!list.length) { box.replaceChildren(el('p', { class: 'empty', text: 'この月の修正の履歴はまだありません。' })); return; }
+    box.replaceChildren(...list.map(x => el('div', { class: 'it' }, [
+      el('div', {}, [el('b', { text: x.name }), document.createTextNode('　' + Number(x.date.slice(5, 7)) + '/' + Number(x.date.slice(8)) + 'の分　' + x.op)]),
+      el('div', { class: 'chg', text: x.before + ' → ' + x.after }),
+      el('div', { class: 'sub', text: x.who + '　' + x.at })])));
+  }).catch(e => box.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })));
 }
 
 function view(d) {
@@ -116,7 +188,8 @@ function view(d) {
     kids.push(el('h2', { text: s }));
     d.rows.filter(r => r.store === s).forEach(r => kids.push(person(r, ym === THIS)));
   });
-  kids.push(el('p', { class: 'note', text: '名前を押すと、日ごとの時間が開きます。「記録」は本人が入れた時間、「下書き」はサロンボードの予定から数えた時間です。赤い線は、月の中での今日の位置です。' }));
+  kids.push(el('p', { class: 'note', text: '名前を押すと、日ごとの時間が開きます。「記録」は入力された時間、「下書き」はサロンボードの予定から数えた時間です。赤い線は、月の中での今日の位置です。「直す」で時間を修正できます。直した人と内容は履歴に残り、本人の記録にも表示されます。' }));
+  if (KEY) { kids.push(el('h2', { text: '修正の履歴' })); kids.push(el('div', { class: 'log', id: 'log' }, [el('p', { class: 'empty', text: '読み込み中…' })])); }
   app.replaceChildren(...kids);
 }
 
@@ -124,7 +197,7 @@ function load() {
   if (!MGR && !KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'このリンクは無効です。' })); return; }
   if (!app.querySelector('.p')) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
   (MGR ? run('getHoursMgr', MGR, ym) : run('getHoursAdmin', KEY, ym))
-    .then(view).catch(e => app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })));
+    .then(x => { LAST = x; view(x); if (KEY) loadLog(); }).catch(e => app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })));
 }
 load();
 </script>
