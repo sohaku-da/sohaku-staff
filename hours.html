@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku 出勤時間</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter+Tight:wght@400;600;800&display=swap">
+<style>
+  :root { --ink:#141414; --line:#c9c9c9; --mute:#5c5c5c; --red:#b3261e; --num:"Inter Tight","Noto Sans JP",sans-serif; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; color:var(--ink); background:#ececec; font-size:15px; line-height:1.6; }
+  header { background:#141414; color:#fff; border-bottom:4px solid var(--red); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; color:#bdbdbd; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:700; letter-spacing:.04em; }
+  main { max-width:720px; margin:0 auto; padding:18px 20px calc(32px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:28px 0 0; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  .back { font-size:13px; color:var(--ink); }
+  .bar { display:flex; align-items:center; gap:10px; margin-top:14px; }
+  .bar label { font-size:12px; color:var(--mute); letter-spacing:.08em; }
+  input[type=month] { font:inherit; font-size:16px; padding:8px 10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; -webkit-appearance:none; appearance:none; }
+  .msg { min-height:22px; margin-top:10px; font-size:13.5px; color:var(--mute); }
+  .msg.err { color:var(--red); }
+  .note { font-size:12.5px; color:var(--mute); margin-top:14px; }
+  .p { border-bottom:1px solid var(--line); background:#fff; }
+  .p button { display:block; width:100%; text-align:left; font:inherit; color:inherit; background:none; border:0; padding:12px 12px 10px; cursor:pointer; }
+  .p .top { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .p .nm { font-weight:700; font-size:15px; }
+  .p .today { font-size:12.5px; color:var(--mute); white-space:nowrap; }
+  .p .today.on { color:var(--ink); font-weight:600; }
+  .p .nums { display:flex; align-items:baseline; gap:8px; margin-top:2px; }
+  .p .big { font-family:var(--num); font-size:26px; font-weight:800; line-height:1.2; }
+  .p .big small { font-size:13px; font-weight:600; margin-left:2px; }
+  .p .of { font-size:12.5px; color:var(--mute); }
+  .p .rest { margin-left:auto; font-size:13px; font-weight:600; white-space:nowrap; }
+  .p .rest.short { color:var(--red); }
+  .track { height:6px; background:#e2e2e2; margin-top:6px; position:relative; }
+  .track i { position:absolute; left:0; top:0; bottom:0; background:var(--ink); }
+  .track i.ok { background:var(--ink); }
+  .track u { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--red); }
+  .days { display:none; padding:0 12px 12px; }
+  .p.open .days { display:block; }
+  .days table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  .days td { padding:5px 0; border-top:1px solid #eee; }
+  .days td.num { text-align:right; font-family:var(--num); font-weight:600; }
+  .days td.k { color:var(--mute); font-size:12px; text-align:right; width:5em; }
+  .empty { color:var(--mute); font-size:14px; padding:12px; background:#fff; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">出勤時間</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const Q = new URLSearchParams(location.search);
+const MGR = Q.get('mgr') || '', KEY = Q.get('admin') || '';
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(c); });
+  return n;
+};
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; });
+const pad = (n) => String(n).padStart(2, '0');
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const now = new Date();
+const TODAY = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+const THIS = TODAY.slice(0, 7);
+const hrs = (n) => (Math.round((Number(n) || 0) * 100) / 100).toString();
+const app = document.getElementById('app');
+let ym = THIS;
+
+function person(r, isThis) {
+  const t = r.days.find(d => d.d === TODAY);
+  const todayTxt = !isThis ? '' : t ? ('今日 ' + (t.s && t.e ? t.s + '〜' + t.e : hrs(t.h) + '時間')) : '今日 予定なし';
+  const rest = r.base ? Math.round((r.base - r.total) * 100) / 100 : null;
+  const restTxt = !r.base ? '規定なし' : rest <= 0 ? '規定クリア' : 'あと ' + hrs(rest) + '時間';
+  const pct = r.base ? Math.min(100, r.total / r.base * 100) : 0;
+  const track = el('div', { class: 'track' }, [el('i', { style: 'width:' + pct + '%' })]);
+  if (r.base && isThis) {
+    const dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate();
+    track.appendChild(el('u', { style: 'left:' + Math.min(100, now.getDate() / dim * 100) + '%', title: '今日の位置' }));
+  }
+  const rows = r.days.map(d => {
+    const dt = new Date(Number(d.d.slice(0, 4)), Number(d.d.slice(5, 7)) - 1, Number(d.d.slice(8)));
+    return el('tr', {}, [el('td', { text: Number(d.d.slice(5, 7)) + '/' + Number(d.d.slice(8)) + '（' + WD[dt.getDay()] + '）' }),
+      el('td', { text: d.s && d.e ? d.s + '〜' + d.e : '' }), el('td', { class: 'num', text: hrs(d.h) }), el('td', { class: 'k', text: d.k || '' })]);
+  });
+  const box = el('div', { class: 'p' });
+  const btn = el('button', { type: 'button', 'aria-expanded': 'false' }, [
+    el('div', { class: 'top' }, [el('span', { class: 'nm', text: r.name }), el('span', { class: 'today' + (t ? ' on' : ''), text: todayTxt })]),
+    el('div', { class: 'nums' }, [el('span', { class: 'big' }, [document.createTextNode(hrs(r.total)), el('small', { text: '時間' })]),
+      el('span', { class: 'of', text: (r.base ? '／規定 ' + r.base + '時間　' : '') + r.days.length + '日' }),
+      el('span', { class: 'rest' + (r.base && rest > 0 ? ' short' : ''), text: restTxt })]),
+    track]);
+  btn.addEventListener('click', () => { const o = box.classList.toggle('open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  box.appendChild(btn);
+  box.appendChild(el('div', { class: 'days' }, [rows.length ? el('table', {}, [el('tbody', {}, rows)]) : el('p', { class: 'note', text: 'この月の出勤はまだありません。' })]));
+  return box;
+}
+
+function view(d) {
+  const kids = [];
+  kids.push(el('a', { class: 'back', href: MGR ? './?s=' + encodeURIComponent(MGR) : './?admin=' + encodeURIComponent(KEY), text: MGR ? '← 自分のページへ' : '← 管理画面へ' }));
+  const inp = el('input', { type: 'month', value: ym, max: THIS, id: 'ym' });
+  inp.addEventListener('change', () => { if (inp.value) { ym = inp.value; load(); } });
+  kids.push(el('div', { class: 'bar' }, [el('label', { for: 'ym', text: '表示する月' }), inp]));
+  const stores = [];
+  d.rows.forEach(r => { if (stores.indexOf(r.store) < 0) stores.push(r.store); });
+  if (!d.rows.length) kids.push(el('p', { class: 'empty', text: 'スタッフがいません。' }));
+  stores.forEach(s => {
+    kids.push(el('h2', { text: s }));
+    d.rows.filter(r => r.store === s).forEach(r => kids.push(person(r, ym === THIS)));
+  });
+  kids.push(el('p', { class: 'note', text: '名前を押すと、日ごとの時間が開きます。「記録」は本人が入れた時間、「下書き」はサロンボードの予定から数えた時間です。赤い線は、月の中での今日の位置です。' }));
+  app.replaceChildren(...kids);
+}
+
+function load() {
+  if (!MGR && !KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'このリンクは無効です。' })); return; }
+  if (!app.querySelector('.p')) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
+  (MGR ? run('getHoursMgr', MGR, ym) : run('getHoursAdmin', KEY, ym))
+    .then(view).catch(e => app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })));
+}
+load();
+</script>
+</body>
+</html>
