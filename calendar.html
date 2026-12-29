@@ -216,7 +216,7 @@ function pickers() {
   const go = (id) => { if (id === target) return; target = id; const t = ts.find(x => x.id === id); storeTab = t ? t.store : ''; render(); load(); };
   const chip = (t, label) => el('button', { type: 'button', class: t.id === target ? 'on' : '', text: label, on: { click: () => go(t.id) } });
   const out = [];
-  if (KEY) {
+  if (ts[0].id === 'all') {
     const stores = []; ts.forEach(t => { if (t.store && stores.indexOf(t.store) < 0) stores.push(t.store); });
     const row = el('div', { class: 'pick' }, [chip(ts[0], '全店')]);
     stores.forEach(s => { const b = el('button', { type: 'button', class: storeTab === s ? 'on' : '', text: s, on: { click: () => go('store|' + s) } }); row.appendChild(b); });
