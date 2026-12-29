@@ -65,6 +65,10 @@
   .stats { background:#fff; }
   .pick { display:flex; gap:6px; overflow-x:auto; padding:10px 0 2px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .pick::-webkit-scrollbar { display:none; }
+  .busyMsg { position:sticky; top:0; z-index:6; display:flex; align-items:center; justify-content:center; gap:9px; background:#b3261e; color:#fff; padding:10px 12px; font-size:13.5px; font-weight:700; letter-spacing:.04em; }
+  .busyMsg i { width:14px; height:14px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #app.busy > *:not(.busyMsg):not(.top):not(.pick) { opacity:.28; pointer-events:none; transition:opacity .15s; }
   .pick button { flex:none; font:inherit; font-size:13px; padding:7px 13px; border:1px solid #141414; background:#fff; color:#141414; border-radius:0; cursor:pointer; white-space:nowrap; }
   .pick button.on { background:#141414; color:#fff; font-weight:700; }
   .pick.sub button { font-size:12.5px; padding:6px 11px; border-color:#9a9a9a; }
@@ -105,10 +109,17 @@ function load() {
   const app = document.getElementById('app');
   if (!TOKEN && !MGR && !KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'リンクが正しくありません。' })); return; }
   if (!data) app.replaceChildren(el('p', { class: 'msg', text: '読み込み中…' }));
+  else {
+    const tg = (data.targets || []).find(x => x.id === target);
+    app.querySelectorAll('.busyMsg').forEach(n => n.remove());
+    app.classList.add('busy');
+    app.insertBefore(el('div', { class: 'busyMsg' }, [el('i', {}), el('span', { text: (tg ? tg.label + (tg.store && tg.label === '店舗全体' ? '（' + tg.store + '）' : '') + ' に' : '') + '切り替え中…' })]), app.firstChild);
+  }
+  const done = () => { app.classList.remove('busy'); app.querySelectorAll('.busyMsg').forEach(n => n.remove()); };
   const want = ym, wt = target;
   (TOKEN ? run('getCalendar', TOKEN, want) : MGR ? run('getCalendarMgr', MGR, want, wt) : run('getCalendarAdmin', KEY, want, wt))
-    .then(d => { if (want !== ym || wt !== target) return; data = d; if (d.id) { target = d.id; const t = (d.targets || []).find(x => x.id === d.id); storeTab = t ? t.store : ''; } sel = (want === THIS_YM) ? TODAY : ''; render(); })
-    .catch(e => { app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })); });
+    .then(d => { if (want !== ym || wt !== target) return; data = d; if (d.id) { target = d.id; const t = (d.targets || []).find(x => x.id === d.id); storeTab = t ? t.store : ''; } sel = (want === THIS_YM) ? TODAY : ''; done(); render(); })
+    .catch(e => { done(); app.replaceChildren(el('p', { class: 'msg err', text: String(e.message || e) })); });
 }
 
 function render() {
