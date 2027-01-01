@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>sohaku キャンセル料の請求</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Inter+Tight:wght@400;600;800&display=swap">
+<style>
+  :root { --ink:#141414; --line:#c9c9c9; --mute:#5c5c5c; --red:#b3261e; --soft:#f3f3f3; --num:"Inter Tight","Noto Sans JP",sans-serif; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; color:var(--ink); background:#ececec; font-size:15px; line-height:1.6; }
+  header { background:#141414; color:#fff; border-bottom:4px solid var(--red); padding:calc(18px + env(safe-area-inset-top)) 20px 14px; }
+  header .brand { font-size:11px; letter-spacing:.35em; color:#bdbdbd; }
+  header h1 { margin:4px 0 0; font-size:20px; font-weight:700; letter-spacing:.04em; }
+  main { max-width:720px; margin:0 auto; padding:18px 20px calc(32px + env(safe-area-inset-bottom)); }
+  h2 { font-size:13px; letter-spacing:.14em; margin:26px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--ink); font-weight:600; }
+  .back { font-size:13px; color:var(--ink); }
+  label { display:block; font-size:12px; color:var(--mute); margin:12px 0 4px; letter-spacing:.06em; }
+  input, select { width:100%; font:inherit; font-size:16px; padding:10px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; -webkit-appearance:none; appearance:none; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btn { display:block; width:100%; margin-top:16px; min-height:48px; background:var(--ink); color:#fff; border:1px solid var(--ink); font:inherit; font-weight:700; letter-spacing:.06em; border-radius:0; }
+  .btn.sm { display:inline-block; width:auto; min-height:38px; margin:0; padding:0 14px; font-size:13px; }
+  .btn.ghost { background:#fff; color:var(--ink); }
+  .btn:disabled { opacity:.5; }
+  .msg { min-height:22px; margin-top:10px; font-size:13.5px; color:var(--mute); }
+  .msg.err { color:var(--red); font-weight:700; }
+  .note { background:var(--soft); padding:12px; font-size:13px; margin-top:12px; }
+  .hint { background:#fff; border-left:4px solid var(--red); padding:10px 12px; font-size:13.5px; margin-top:12px; }
+  .hint b { font-family:var(--num); font-size:18px; font-weight:800; }
+  .list { background:#fff; border-top:3px solid var(--ink); }
+  .c { padding:12px; border-bottom:1px solid var(--line); }
+  .c .t { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .c .n { font-weight:700; font-size:14.5px; min-width:0; }
+  .c .v { font-family:var(--num); font-weight:800; font-size:18px; white-space:nowrap; }
+  .c .s { font-size:12.5px; color:var(--mute); margin-top:4px; }
+  .c .s b { color:var(--ink); }
+  .tag { display:inline-block; margin-left:8px; padding:1px 7px; font-size:10.5px; font-weight:700; border:1px solid var(--ink); vertical-align:2px; }
+  .tag.done { background:var(--red); border-color:var(--red); color:#fff; }
+  .tag.sent { background:var(--ink); color:#fff; }
+  .tag.no { border-color:var(--line); color:var(--mute); font-weight:500; }
+  .act { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  .act input { width:130px; padding:7px 8px; font-size:15px; }
+  .empty { color:var(--mute); font-size:14px; padding:12px; background:#fff; }
+</style>
+</head>
+<body>
+<header><div class="brand">SOHAKU</div><h1 id="title">キャンセル料の請求</h1></header>
+<main id="app"><p class="msg">読み込み中…</p></main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyAcL-n6w6J2x3gbpEEkp8Gzy35LH8porcUTfr6K1xhEXKGyu3CwBE5b2kDXQXd5tUQQQ/exec';
+const Q = new URLSearchParams(location.search);
+const TOKEN = Q.get('s') || '', KEY = Q.get('admin') || '';
+const el = (tag, attrs, kids) => {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(k => { if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(e => n.addEventListener(e, attrs.on[e])); else n.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(c => { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return n;
+};
+const run = (fn, ...args) => fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+  .then(r => r.json(), () => { throw new Error('通信できませんでした。電波のよいところでもう一度試してください。'); })
+  .then(j => { if (j.error) throw new Error(j.error); return j.result; });
+const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+const md = (s) => Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10));
+const app = document.getElementById('app');
+let data = null, fee = 33, share = 50;
+const payOf = (a) => Math.round(a * (100 - fee) / 100 * share / 100);
+const tagOf = (s) => el('span', { class: 'tag' + (s === '回収済み' ? ' done' : s === '請求済み' ? ' sent' : s === '回収できず' ? ' no' : ''), text: s });
+const say = (id, t, err) => { const m = document.getElementById(id); if (m) { m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); } };
+
+function staffView() {
+  const back = el('a', { class: 'back', href: './?s=' + encodeURIComponent(TOKEN), text: '← 自分のページへ' });
+  const f = (id, type, extra) => el('input', Object.assign({ id: id, type: type }, extra || {}));
+  const hint = el('div', { class: 'hint', id: 'hint', text: '金額を入れると、回収できたときに報酬へ足される額が出ます。' });
+  const amount = f('fAmount', 'number', { inputmode: 'numeric', min: '1', step: '1', placeholder: '例：12000' });
+  amount.addEventListener('input', () => { const a = Math.round(Number(amount.value)); hint.replaceChildren.apply(hint, a > 0 ? ['回収できたら ', el('b', { text: yen(payOf(a)) }), ' が「その他報酬」に足されます'] : ['金額を入れると、回収できたときに報酬へ足される額が出ます。']); });
+  const send = el('button', { class: 'btn', text: '請求を依頼する', on: { click: () => {
+    const p = { date: document.getElementById('fDate').value, time: document.getElementById('fTime').value, amount: amount.value, customer: document.getElementById('fName').value.trim(), phone: document.getElementById('fTel').value.trim() };
+    if (!p.date || !p.time || !p.amount || !p.customer || !p.phone) return say('fMsg', '全部の欄を入れてください', true);
+    send.disabled = true; say('fMsg', '送信中…');
+    run('sendCancelReq', TOKEN, p).then(d => { data = d; render(); say('fMsg', '依頼を送りました。回収できたら報酬に足されます。'); })
+      .catch(e => say('fMsg', e.message, true)).finally(() => { send.disabled = false; });
+  } } });
+  const list = data.rows.length ? el('div', { class: 'list' }, data.rows.map(r => el('div', { class: 'c' }, [
+    el('div', { class: 't' }, [el('span', { class: 'n' }, [md(r.date) + ' ' + r.time + '　' + r.customer + ' 様', tagOf(r.status)]), el('span', { class: 'v', text: yen(r.amount) })]),
+    el('div', { class: 's' }, r.status === '回収済み' ? [md(r.collectedOn) + ' に回収を確認。', el('b', { text: yen(r.pay) }), ' を「その他報酬」に足しました。'] : r.status === '回収できず' ? ['回収できませんでした。'] : ['回収できたら ', el('b', { text: yen(payOf(r.amount)) }), ' が「その他報酬」に足されます。'])
+  ]))) : el('div', { class: 'empty', text: 'まだ依頼はありません。' });
+  app.replaceChildren(back,
+    el('h2', { text: '請求を依頼する（' + data.store + '・' + data.name + '）' }),
+    el('div', { class: 'note', text: '当日キャンセルは施術料金の100％がキャンセル料です。下の内容を入れて送ると、会社から請求します。' }),
+    el('div', { class: 'row2' }, [el('div', {}, [el('label', { for: 'fDate', text: '予約日' }), f('fDate', 'date')]), el('div', {}, [el('label', { for: 'fTime', text: '予約時間' }), f('fTime', 'time')])]),
+    el('label', { for: 'fAmount', text: 'キャンセル料の金額（円）' }), amount, hint,
+    el('label', { for: 'fName', text: '予約者名' }), f('fName', 'text', { maxlength: '40', autocomplete: 'off' }),
+    el('label', { for: 'fTel', text: '予約者の電話番号' }), f('fTel', 'tel', { maxlength: '20', autocomplete: 'off', inputmode: 'tel' }),
+    send, el('div', { class: 'msg', id: 'fMsg' }),
+    el('h2', { text: '自分の依頼' }), list,
+    el('div', { class: 'note', text: '報酬に足される額は、キャンセル料から代行費用' + fee + '％を引いた額の' + share + '％です。回収を確認できたときに足されます。' }));
+}
+
+function adminView() {
+  const back = el('a', { class: 'back', href: './?admin=' + encodeURIComponent(KEY), text: '← 管理画面へ' });
+  const set = (r, p, btn) => { btn.disabled = true; say('aMsg', '更新中…'); run('setCancelAdmin', KEY, r.id, p).then(d => { data = d; render(); say('aMsg', p.status === '回収済み' ? '回収済みにして、報酬に足しました。' : '更新しました。'); }).catch(e => { say('aMsg', e.message, true); btn.disabled = false; }); };
+  const card = (r) => {
+    const kids = [
+      el('div', { class: 't' }, [el('span', { class: 'n' }, [r.store + '　' + r.name, tagOf(r.status)]), el('span', { class: 'v', text: yen(r.amount) })]),
+      el('div', { class: 's' }, ['予約 ', el('b', { text: md(r.date) + ' ' + r.time }), '　' + r.customer + ' 様　', el('a', { href: 'tel:' + r.phone, text: r.phone })]),
+      el('div', { class: 's', text: '依頼 ' + r.at + (r.status === '回収済み' ? '　／　' + md(r.collectedOn) + ' 回収 ' + yen(r.collected) + ' → 報酬に ' + yen(r.pay) : '') })
+    ];
+    if (r.status !== '回収済み') {
+      const inp = el('input', { type: 'number', inputmode: 'numeric', value: String(r.amount), 'aria-label': '回収できた金額' });
+      const b1 = el('button', { class: 'btn sm', text: '回収済みにして報酬に足す' });
+      b1.addEventListener('click', () => { const a = Math.round(Number(inp.value)); if (!(a > 0)) return say('aMsg', '回収できた金額を入れてください', true); if (b1.dataset.ok !== '1') { b1.dataset.ok = '1'; b1.textContent = yen(payOf(a)) + ' を足す（もう一度押す）'; return; } set(r, { status: '回収済み', collected: a }, b1); });
+      const acts = [inp, b1];
+      if (r.status === '依頼中') { const b2 = el('button', { class: 'btn sm ghost', text: '請求済みにする' }); b2.addEventListener('click', () => set(r, { status: '請求済み' }, b2)); acts.push(b2); }
+      if (r.status !== '回収できず') { const b3 = el('button', { class: 'btn sm ghost', text: '回収できず' }); b3.addEventListener('click', () => set(r, { status: '回収できず' }, b3)); acts.push(b3); }
+      kids.push(el('div', { class: 'act' }, acts));
+    }
+    return el('div', { class: 'c' }, kids);
+  };
+  const open = data.rows.filter(r => r.status === '依頼中' || r.status === '請求済み'), closed = data.rows.filter(r => open.indexOf(r) < 0);
+  app.replaceChildren(back, el('div', { class: 'msg', id: 'aMsg' }),
+    el('h2', { text: '対応中（' + open.length + '件）' }), open.length ? el('div', { class: 'list' }, open.map(card)) : el('div', { class: 'empty', text: '対応中の依頼はありません。' }),
+    el('h2', { text: '終わったもの（' + closed.length + '件）' }), closed.length ? el('div', { class: 'list' }, closed.map(card)) : el('div', { class: 'empty', text: 'まだありません。' }),
+    el('div', { class: 'note', text: '「回収済みにして報酬に足す」を押すと、回収額から代行費用' + fee + '％を引いた額の' + share + '％が、担当者の今月の「その他報酬」に足されます。回収済みにしたあとは、この画面では戻せません（取り消すときは、報酬の「その他報酬」から消してください）。' }));
+}
+
+function render() { fee = data.fee; share = data.share; if (KEY) adminView(); else staffView(); }
+function load() {
+  if (!TOKEN && !KEY) { app.replaceChildren(el('p', { class: 'msg err', text: 'リンクが正しくありません。' })); return; }
+  (KEY ? run('getCancelAdmin', KEY) : run('getCancelReqs', TOKEN)).then(d => { data = d; render(); }).catch(e => { app.replaceChildren(el('p', { class: 'msg err', text: e.message })); });
+}
+load();
+</script>
+</body>
+</html>
