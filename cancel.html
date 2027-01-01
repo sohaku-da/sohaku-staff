@@ -49,6 +49,15 @@
   a.btn.sm { line-height:36px; text-decoration:none; text-align:center; }
   .due { color:var(--red); font-weight:700; }
   .set input { margin-bottom:8px; }
+  .steps { display:grid; grid-template-columns:repeat(4,1fr); margin-top:12px; }
+  .st { position:relative; text-align:center; font-size:11px; color:var(--mute); line-height:1.35; padding-top:20px; }
+  .st::before { content:""; position:absolute; top:6px; left:-50%; width:100%; height:2px; background:var(--line); }
+  .st:first-child::before { display:none; }
+  .st::after { content:""; position:absolute; top:0; left:50%; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#fff; border:2px solid var(--line); box-sizing:border-box; }
+  .st.on { color:var(--ink); } .st.on::before { background:var(--ink); } .st.on::after { background:var(--ink); border-color:var(--ink); }
+  .st.now { color:var(--red); font-weight:700; } .st.now::after { border-color:var(--red); }
+  .st.ng { color:var(--mute); } .st.ng::after { border-color:var(--mute); background:var(--line); }
+  .st b { display:block; font-size:12px; } .st span { display:block; font-family:var(--num); }
   .empty { color:var(--mute); font-size:14px; padding:12px; background:#fff; }
 </style>
 </head>
@@ -89,9 +98,20 @@ function staffView() {
     run('sendCancelReq', TOKEN, p).then(d => { data = d; render(); say('fMsg', '依頼を送りました。回収できたら報酬に足されます。'); })
       .catch(e => say('fMsg', e.message, true)).finally(() => { send.disabled = false; });
   } } });
+  const steps = (r) => {
+    const done = r.status === '回収済み', ng = r.status === '回収できず', billed = !!r.billedOn;
+    const st = (cls, label, sub) => el('div', { class: 'st ' + cls }, [el('b', { text: label }), el('span', { text: sub })]);
+    return el('div', { class: 'steps' }, [
+      st('on', '依頼', md(r.at)),
+      st(billed || done ? 'on' : 'now', '請求', billed ? md(r.billedOn) : done ? '済み' : ng ? '―' : '準備中'),
+      st(done ? 'on' : ng ? 'ng' : billed ? 'now' : '', '入金の確認', done ? md(r.collectedOn) : ng ? '入金なし' : billed ? '期限 ' + md(r.dueOn) : ''),
+      st(done ? 'on' : '', '報酬に追加', done ? yen(r.pay) : '')
+    ]);
+  };
   const list = data.rows.length ? el('div', { class: 'list' }, data.rows.map(r => el('div', { class: 'c' }, [
     el('div', { class: 't' }, [el('span', { class: 'n' }, [md(r.date) + ' ' + r.time + '　' + r.customer + ' 様', tagOf(r.status)]), el('span', { class: 'v', text: yen(r.amount) })]),
-    el('div', { class: 's' }, r.status === '回収済み' ? [md(r.collectedOn) + ' に回収を確認。', el('b', { text: yen(r.pay) }), ' を「その他報酬」に足しました。'] : r.status === '回収できず' ? ['請求から' + days + '日たっても入金がありませんでした。あとから入金があれば報酬に足されます。'] : [r.billedOn ? md(r.billedOn) + ' に請求しました。' : 'これから請求します。', '回収できたら ', el('b', { text: yen(payOf(r.amount)) }), ' が「その他報酬」に足されます。'])
+    steps(r),
+    el('div', { class: 's' }, r.status === '回収済み' ? [md(r.collectedOn) + ' の入金を確認しました。', el('b', { text: yen(r.pay) }), ' を「その他報酬」に足しました。'] : r.status === '回収できず' ? ['請求から' + days + '日たっても入金がありませんでした。あとから入金があれば報酬に足されます。'] : [r.billedOn ? 'お客様に請求しました。入金を待っています（期限 ' + md(r.dueOn) + '）。' : '会社からお客様に請求します。', '入金を確認できたら ', el('b', { text: yen(payOf(r.amount)) }), ' が「その他報酬」に足されます。'])
   ]))) : el('div', { class: 'empty', text: 'まだ依頼はありません。' });
   app.replaceChildren(back,
     el('h2', { text: '請求を依頼する（' + data.store + '・' + data.name + '）' }),
