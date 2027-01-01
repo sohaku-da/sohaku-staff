@@ -82,7 +82,7 @@ const md = (s) => Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10));
 const app = document.getElementById('app');
 let data = null, fee = 33, share = 50, days = 20;
 const payOf = (a) => Math.round(a * (100 - fee) / 100 * share / 100);
-const tagOf = (s) => el('span', { class: 'tag' + (s === '回収済み' ? ' done' : s === '請求済み' ? ' sent' : s === '回収できず' ? ' no' : ''), text: s });
+const tagOf = (s) => el('span', { class: 'tag' + (s === '回収済み' ? ' done' : s === '請求済み' || s === '業者に委託' ? ' sent' : s === '回収できず' ? ' no' : ''), text: s });
 const say = (id, t, err) => { const m = document.getElementById(id); if (m) { m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); } };
 
 function staffView() {
@@ -103,15 +103,15 @@ function staffView() {
     const st = (cls, label, sub) => el('div', { class: 'st ' + cls }, [el('b', { text: label }), el('span', { text: sub })]);
     return el('div', { class: 'steps' }, [
       st('on', '依頼', md(r.at)),
-      st(billed || done ? 'on' : 'now', '請求', billed ? md(r.billedOn) : done ? '済み' : ng ? '―' : '準備中'),
-      st(done ? 'on' : ng ? 'ng' : billed ? 'now' : '', '入金の確認', done ? md(r.collectedOn) : ng ? '入金なし' : billed ? '期限 ' + md(r.dueOn) : ''),
+      st(billed || done ? 'on' : 'now', '請求', billed ? md(r.billedOn) + (r.sent > 1 ? '・' + r.sent + '回連絡' : '') : done ? '済み' : ng ? '―' : '準備中'),
+      st(done ? 'on' : ng ? 'ng' : billed ? 'now' : '', '入金の確認', done ? md(r.collectedOn) : ng ? '入金なし' : billed ? (r.dueOn >= data.today ? '期限 ' + md(r.dueOn) : '確認中') : ''),
       st(done ? 'on' : '', '報酬に追加', done ? yen(r.pay) : '')
     ]);
   };
   const list = data.rows.length ? el('div', { class: 'list' }, data.rows.map(r => el('div', { class: 'c' }, [
     el('div', { class: 't' }, [el('span', { class: 'n' }, [md(r.date) + ' ' + r.time + '　' + r.customer + ' 様', tagOf(r.status)]), el('span', { class: 'v', text: yen(r.amount) })]),
     steps(r),
-    el('div', { class: 's' }, r.status === '回収済み' ? [md(r.collectedOn) + ' の入金を確認しました。', el('b', { text: yen(r.pay) }), ' を「その他報酬」に足しました。'] : r.status === '回収できず' ? ['請求から' + days + '日たっても入金がありませんでした。あとから入金があれば報酬に足されます。'] : [r.billedOn ? 'お客様に請求しました。入金を待っています（期限 ' + md(r.dueOn) + '）。' : '会社からお客様に請求します。', '入金を確認できたら ', el('b', { text: yen(payOf(r.amount)) }), ' が「その他報酬」に足されます。'])
+    el('div', { class: 's' }, r.status === '回収済み' ? [md(r.collectedOn) + ' の入金を確認しました。', el('b', { text: yen(r.pay) }), ' を「その他報酬」に足しました。'] : r.status === '回収できず' ? ['回収できませんでした。あとから入金があれば報酬に足されます。'] : [r.billedOn ? (r.dueOn >= data.today ? 'お客様に請求しました。入金を待っています（期限 ' + md(r.dueOn) + '）。' : '期限までに入金がなかったため、会社で引き続き回収を進めています。') : '会社からお客様に請求します。', '入金を確認できたら ', el('b', { text: yen(payOf(r.amount)) }), ' が「その他報酬」に足されます。'])
   ]))) : el('div', { class: 'empty', text: 'まだ依頼はありません。' });
   app.replaceChildren(back,
     el('h2', { text: '請求を依頼する（' + data.store + '・' + data.name + '）' }),
@@ -123,7 +123,7 @@ function staffView() {
     el('label', { for: 'fTel', text: '予約者の電話番号' }), f('fTel', 'tel', { maxlength: '20', autocomplete: 'off', inputmode: 'tel' }),
     send, el('div', { class: 'msg', id: 'fMsg' }),
     el('h2', { text: '自分の依頼' }), list,
-    el('div', { class: 'note', text: '報酬に足される額は、キャンセル料から代行費用' + fee + '％を引いた額の' + share + '％です。入金を確認できたら、入金日の月の報酬に足されます。請求から' + days + '日たっても入金がないときは「回収できず」になります。' }));
+    el('div', { class: 'note', text: '報酬に足される額は、キャンセル料から代行費用' + fee + '％を引いた額の' + share + '％です。入金を確認できたら、入金日の月の報酬に足されます。期限（請求から' + days + '日）までに入金がないときも、会社で引き続き回収を進めます。' }));
 }
 
 function adminView() {
@@ -131,23 +131,38 @@ function adminView() {
   const ymText = (ym) => Number(ym.slice(5, 7)) + '月分';
   const set = (r, p, btn) => { btn.disabled = true; say('aMsg', '更新中…'); run('setCancelAdmin', KEY, r.id, p).then(d => { data = d; render(); say('aMsg', p.status === '回収済み' ? '回収済みにして、' + (d.addedYm ? ymText(d.addedYm) + 'の' : '') + '報酬に足しました。' : '更新しました。'); window.scrollTo(0, 0); }).catch(e => { say('aMsg', e.message, true); btn.disabled = false; }); };
   const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
-  const smsText = (r) => '美容室 ' + r.store + ' です。' + r.customer + '様、' + md(r.date) + ' ' + r.time + ' のご予約が当日キャンセルとなったため、キャンセル料' + Math.round(r.amount).toLocaleString('ja-JP') + '円のお振込みをお願いいたします。振込先：' + data.bank + '　期限：' + md(r.dueOn || addDays(data.today, days));
+  const head = (r) => '美容室 ' + r.store + ' です。' + r.customer + '様、';
+  const tail = '\n振込先：';
+  const smsText = (r, n) => { const due = md(r.dueOn || addDays(data.today, days)), amt = Math.round(r.amount).toLocaleString('ja-JP'); return n === 1
+    ? head(r) + md(r.date) + ' ' + r.time + ' のご予約が当日キャンセルとなりましたので、規定によりキャンセル料' + amt + '円のお振込みをお願いいたします。' + tail + data.bank + '\n期限：' + due + '\nご不明点はこのメッセージへの返信でのみお受けします。お電話での対応、およびご不明点以外のお問い合わせにはお答えいたしかねます。'
+    : n === 2
+    ? head(r) + md(r.date) + 'ご予約分のキャンセル料' + amt + '円について、お振込みの確認がまだ取れておりません。' + due + 'までにお振込みをお願いいたします。' + tail + data.bank + '\n行き違いでお振込み済みの場合はご容赦ください。ご不明点はメッセージの返信でのみお受けします。'
+    : head(r) + md(r.date) + 'ご予約分のキャンセル料' + amt + '円のお振込み期限は' + due + 'です。' + tail + data.bank + '\n期限までにお振込みの確認が取れない場合は、回収を専門の業者に委託いたします。ご不明点はメッセージの返信でのみお受けします。'; };
   const card = (r) => {
-    const left = r.dueOn ? Math.round((new Date(r.dueOn + 'T00:00:00') - new Date(data.today + 'T00:00:00')) / 86400000) : null;
+    const sent = r.sent || [], n = sent.length, msgs = data.msgs || 3, over = !!r.dueOn && data.today > r.dueOn;
+    const nextOn = n === 1 ? addDays(r.billedOn, 7) : n === 2 ? addDays(r.dueOn, -3) : '';
     const kids = [
       el('div', { class: 't' }, [el('span', { class: 'n' }, [r.store + '　' + r.name, tagOf(r.status)]), el('span', { class: 'v', text: yen(r.amount) })]),
-      el('div', { class: 's' }, ['予約 ', el('b', { text: md(r.date) + ' ' + r.time }), '　' + r.customer + ' 様' + (r.kana ? '（' + r.kana + '）' : '') + '　', el('a', { href: 'tel:' + r.phone, text: r.phone })]),
-      el('div', { class: 's' }, ['依頼 ' + r.at + (r.billedOn ? '　／　請求 ' + md(r.billedOn) : '') + (r.status === '回収済み' ? '　／　' + md(r.collectedOn) + ' 入金 ' + yen(r.collected) + ' → 報酬に ' + yen(r.pay) : ''), r.status === '請求済み' && left !== null ? el('span', { class: 'due', text: '　期限 ' + md(r.dueOn) + '（あと' + Math.max(left, 0) + '日）' }) : null])
+      el('div', { class: 's' }, ['予約 ', el('b', { text: md(r.date) + ' ' + r.time }), '　' + r.customer + ' 様' + (r.kana ? '（' + r.kana + '）' : '') + '　' + r.phone]),
+      el('div', { class: 's' }, ['依頼 ' + r.at + (n ? '　／　連絡 ' + n + '/' + msgs + '回（' + sent.map(md).join('・') + '）' : '') + (r.status === '回収済み' ? '　／　' + md(r.collectedOn) + ' 入金 ' + yen(r.collected) + ' → 報酬に ' + yen(r.pay) : ''), r.status === '請求済み' && r.dueOn ? el('span', { class: 'due', text: '　期限 ' + md(r.dueOn) + (over ? '（過ぎました）' : '') }) : null])
     ];
-    if (r.status !== '回収済み') {
-      if (r.status !== '回収できず') {
-        const sms = el('a', { class: 'btn sm ghost', text: r.billedOn ? 'SMSをもう一度作る' : 'SMSを作る', href: '#' });
-        sms.addEventListener('click', (e) => { if (!data.bank) { e.preventDefault(); say('aMsg', '先に、下の「振込先の案内」を入れて保存してください', true); window.scrollTo(0, 0); return; } sms.href = 'sms:' + r.phone.replace(/[^0-9+]/g, '') + '?&body=' + encodeURIComponent(smsText(r)); });
-        const a1 = [sms];
-        if (r.status === '依頼中') { const b2 = el('button', { class: 'btn sm', text: '請求済みにする' }); b2.addEventListener('click', () => set(r, { status: '請求済み' }, b2)); a1.push(b2); }
-        const b3 = el('button', { class: 'btn sm ghost', text: '回収できず' }); b3.addEventListener('click', () => set(r, { status: '回収できず' }, b3)); a1.push(b3);
-        kids.push(el('div', { class: 'act' }, a1));
+    if (r.status === '依頼中' || r.status === '請求済み') {
+      const a1 = [];
+      if (n < msgs && !over) {
+        const k = n + 1;
+        if (nextOn) kids.push(el('div', { class: 's' }, [data.today >= nextOn ? el('span', { class: 'due', text: k + '回目を送る日です（目安 ' + md(nextOn) + '）' }) : k + '回目の目安は ' + md(nextOn) + ' です']));
+        const sms = el('a', { class: 'btn sm ghost', text: k + '回目のSMSを作る', href: '#' });
+        sms.addEventListener('click', (e) => { if (!data.bank) { e.preventDefault(); say('aMsg', '先に、下の「振込先の案内」を入れて保存してください', true); window.scrollTo(0, 0); return; } sms.href = 'sms:' + r.phone.replace(/[^0-9+]/g, '') + '?&body=' + encodeURIComponent(smsText(r, k)); });
+        const b2 = el('button', { class: 'btn sm', text: k + '回目を送った' });
+        b2.addEventListener('click', () => { b2.disabled = true; say('aMsg', '記録中…'); run('markCancelSent', KEY, r.id, k).then(d => { data = d; render(); say('aMsg', k + '回目の連絡を記録しました。'); }).catch(e => { say('aMsg', e.message, true); b2.disabled = false; }); });
+        a1.push(sms, b2);
       }
+      if (r.status === '請求済み' && over) { kids.push(el('div', { class: 's' }, [el('span', { class: 'due', text: '期限を過ぎました。ノーキャンドットコムに依頼したら「業者に委託した」を押してください。' })])); const b4 = el('button', { class: 'btn sm', text: '業者に委託した' }); b4.addEventListener('click', () => set(r, { status: '業者に委託' }, b4)); a1.push(b4); }
+      const b3 = el('button', { class: 'btn sm ghost', text: '回収できず' }); b3.addEventListener('click', () => set(r, { status: '回収できず' }, b3)); a1.push(b3);
+      kids.push(el('div', { class: 'act' }, a1));
+    }
+    if (r.status === '業者に委託') { const b3 = el('button', { class: 'btn sm ghost', text: '回収できず' }); b3.addEventListener('click', () => set(r, { status: '回収できず' }, b3)); kids.push(el('div', { class: 'act' }, [b3])); }
+    if (r.status !== '回収済み') {
       const inp = el('input', { type: 'number', inputmode: 'numeric', value: String(r.amount), 'aria-label': '入金された金額' });
       const on = el('input', { type: 'date', value: data.today, max: data.today, 'aria-label': '入金日' });
       const b1 = el('button', { class: 'btn sm', text: '入金を確認して報酬に足す' });
@@ -161,12 +176,12 @@ function adminView() {
   const bank = el('input', { type: 'text', maxlength: '120', value: data.bank || '', placeholder: '例：○○銀行 ○○支店 普通 0000000 名義', 'aria-label': '振込先の案内', autocomplete: 'off' });
   const bSave = el('button', { class: 'btn sm', text: '振込先を保存' });
   bSave.addEventListener('click', () => { bSave.disabled = true; say('aMsg', '保存中…'); run('setCancelConf', KEY, { bank: bank.value }).then(d => { data = d; render(); say('aMsg', '振込先を保存しました。'); }).catch(e => { say('aMsg', e.message, true); bSave.disabled = false; }); });
-  const open = data.rows.filter(r => r.status === '依頼中' || r.status === '請求済み'), closed = data.rows.filter(r => open.indexOf(r) < 0);
+  const open = data.rows.filter(r => r.status === '依頼中' || r.status === '請求済み' || r.status === '業者に委託'), closed = data.rows.filter(r => open.indexOf(r) < 0);
   app.replaceChildren(back, el('div', { class: 'msg', id: 'aMsg' }),
     el('h2', { text: '対応中（' + open.length + '件）' }), open.length ? el('div', { class: 'list' }, open.map(card)) : el('div', { class: 'empty', text: '対応中の依頼はありません。' }),
     el('h2', { text: '終わったもの（' + closed.length + '件）' }), closed.length ? el('div', { class: 'list' }, closed.map(card)) : el('div', { class: 'empty', text: 'まだありません。' }),
     el('h2', { text: '振込先の案内（請求の文面に入ります）' }), el('div', { class: 'set' }, [bank, bSave]),
-    el('div', { class: 'note', text: '流れ：「SMSを作る」でメッセージアプリが開くので送信 →「請求済みにする」→ 入金を確認したら金額と入金日を入れて「入金を確認して報酬に足す」。入金額から' + fee + '％を引いた額の' + share + '％が、入金日の月の「その他報酬」に足されます（その月の請求書が確定済みなら翌月）。請求から' + days + '日たっても入金がないものは自動で「回収できず」になり、あとから入金があれば報酬に足せます。回収済みにしたあとは、この画面では戻せません（取り消すときは、報酬の「その他報酬」から消してください）。' }));
+    el('div', { class: 'note', text: '流れ：「1回目のSMSを作る」でメッセージアプリが開くので送信 →「1回目を送った」を押す（ここから' + days + '日が期限）。2回目は7日後、3回目は期限の3日前が目安です。入金を確認したら、金額と入金日を入れて「入金を確認して報酬に足す」。期限を過ぎたらノーキャンドットコムに依頼して「業者に委託した」を押します（スタッフの画面には業者への委託は出ません）。入金額から' + fee + '％を引いた額の' + share + '％が、入金日の月の「その他報酬」に足されます（その月の請求書が確定済みなら翌月）。回収済みにしたあとは、この画面では戻せません（取り消すときは、報酬の「その他報酬」から消してください）。' }));
 }
 
 function render() { fee = data.fee; share = data.share; days = data.days || 20; if (KEY) adminView(); else staffView(); }
